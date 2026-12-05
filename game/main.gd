@@ -14,6 +14,7 @@ var joy_origin := Vector2.ZERO
 var joy_finger := -1
 var action_finger := -1
 var action_name := ""
+var action_origin := Vector2.ZERO
 var aim_dir := Vector2.ZERO
 var hp := 100.0
 var max_hp := 100.0
@@ -30,6 +31,9 @@ var game_over := false
 var enemies: Array[Dictionary] = []
 var orbs: Array[Dictionary] = []
 var effects: Array[Dictionary] = []
+var floating_numbers: Array[Dictionary] = []
+var notice := ""
+var notice_time := 0.0
 var sounds := {}
 var sound_players: Array[AudioStreamPlayer] = []
 
@@ -65,6 +69,12 @@ func _process(delta: float) -> void:
   return
  attack_cooldown = maxf(0.0, attack_cooldown - delta)
  skill_cooldown = maxf(0.0, skill_cooldown - delta)
+ notice_time = maxf(0.0, notice_time - delta)
+ for i in range(floating_numbers.size() - 1, -1, -1):
+  floating_numbers[i].time -= delta
+  floating_numbers[i].pos += Vector2(0, -42) * delta
+  if floating_numbers[i].time <= 0.0:
+   floating_numbers.remove_at(i)
  spawn_timer -= delta
  if spawn_timer <= 0.0:
   _spawn_enemy()
@@ -154,17 +164,19 @@ func _attack(aim: Vector2) -> void:
  _effect(hero.lerp(target, 0.5), Color("ffe08a"), 45.0)
  _damage(index, Rules.scaled_damage(18.0, bonus))
 
+func _skill_center(aim: Vector2) -> Vector2:
+ if aim.length() > 0.2:
+  return hero + aim.normalized() * 100.0
+ var index := _closest_target(210.0)
+ if index >= 0:
+  return enemies[index].pos
+ return hero
+
 func _skill(aim: Vector2) -> void:
  if skill_cooldown > 0.0 or game_over or level_pending:
   return
  skill_cooldown = 4.0
- var center := hero
- if aim.length() > 0.2:
-  center += aim.normalized() * 100.0
- else:
-  var index := _closest_target(210.0)
-  if index >= 0:
-   center = enemies[index].pos
+ var center := _skill_center(aim)
  _sound("skill")
  _effect(center, Color("c986ff"), 150.0)
  for i in range(enemies.size() - 1, -1, -1):
@@ -176,6 +188,7 @@ func _damage(index: int, amount: float) -> void:
   return
  var e: Dictionary = enemies[index]
  e.hp -= amount
+ floating_numbers.append({"pos": e.pos + Vector2(-12, -24), "value": int(round(amount)), "time": 0.8})
  _effect(e.pos, Color("ffd591"), 32.0)
  _sound("hit")
  if e.hp <= 0.0:
@@ -188,9 +201,16 @@ func _choose_card(index: int) -> void:
  if not level_pending:
   return
  match index:
-  0: bonus += 0.25
-  1: speed *= 1.15
-  2: hp = minf(max_hp, hp + 25.0)
+  0:
+   bonus += 0.25
+   notice = "SAT THUONG +25%% | DANH: %d | SKILL: %d" % [int(round(Rules.scaled_damage(18.0, bonus))), int(round(Rules.scaled_damage(40.0, bonus)))]
+  1:
+   speed *= 1.15
+   notice = "TOC DO +15%% | TOC DO HIEN TAI: %d" % int(round(speed))
+  2:
+   hp = minf(max_hp, hp + 25.0)
+   notice = "HOI MAU | HP: %d/%d" % [int(hp), int(max_hp)]
+ notice_time = 2.5
  level_pending = false
  _sound("select")
  _effect(hero, Color("fff2ae"), 55.0)
@@ -232,10 +252,12 @@ func _touch_down(id: int, pos: Vector2) -> void:
  if pos.distance_to(ATTACK_POS) < 88.0 and action_finger == -1:
   action_finger = id
   action_name = "attack"
+  action_origin = pos
   aim_dir = Vector2.ZERO
  elif pos.distance_to(SKILL_POS) < 75.0 and action_finger == -1:
   action_finger = id
   action_name = "skill"
+  action_origin = pos
   aim_dir = Vector2.ZERO
  elif pos.x < 360.0 and pos.y > 340.0 and joy_finger == -1:
   joy_finger = id
@@ -246,15 +268,15 @@ func _touch_move(id: int, pos: Vector2) -> void:
  if id == joy_finger:
   move_dir = (pos - joy_origin).limit_length(70.0) / 70.0
  elif id == action_finger:
-  var origin := ATTACK_POS if action_name == "attack" else SKILL_POS
-  var drag := pos - origin
+  var drag := pos - action_origin
   aim_dir = drag.normalized() if drag.length() > 22.0 else Vector2.ZERO
 
-func _touch_up(id: int, _pos: Vector2) -> void:
+func _touch_up(id: int, pos: Vector2) -> void:
  if id == joy_finger:
   joy_finger = -1
   move_dir = Vector2.ZERO
  elif id == action_finger:
+  _touch_move(id, pos)
   if action_name == "attack":
    _attack(aim_dir)
   else:
@@ -269,6 +291,14 @@ func _draw() -> void:
   draw_line(Vector2(x, 85), Vector2(x, 665), Color(0.4, 0.7, 0.67, 0.09), 1.0)
  for y in range(90, 665, 48):
   draw_line(Vector2(38, y), Vector2(1242, y), Color(0.4, 0.7, 0.67, 0.09), 1.0)
+ if action_finger != -1 and not level_pending and not game_over:
+  if action_name == "skill":
+   var preview := _skill_center(aim_dir)
+   draw_line(hero, preview, Color(0.8, 0.55, 1.0, 0.75), 3.0)
+   draw_circle(preview, 140.0, Color(0.70, 0.34, 0.95, 0.18))
+   draw_arc(preview, 140.0, 0.0, TAU, 48, Color("dca8ff"), 3.0)
+  elif aim_dir.length() > 0.2:
+   draw_line(hero, hero + aim_dir.normalized() * 265.0, Color("ffe08a"), 4.0)
  for orb in orbs:
   draw_circle(orb.pos, 6.0, Color("81f1ff"))
  for e in enemies:
@@ -291,6 +321,11 @@ func _draw() -> void:
  _button(SKILL_POS, 52.0, "SKILL", Color("c692ff"), skill_cooldown)
  var font := ThemeDB.fallback_font
  draw_string(font, Vector2(45, 38), "HP %d/%d    CAP %d    XP %d/%d    HA %d" % [int(hp), int(max_hp), level, xp, Rules.xp_needed(level), kills], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
+ draw_string(font, Vector2(45, 66), "TOC DO %d | DANH %d | SKILL %d" % [int(round(speed)), int(round(Rules.scaled_damage(18.0, bonus))), int(round(Rules.scaled_damage(40.0, bonus)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("8ef0d4"))
+ for number in floating_numbers:
+  draw_string(font, number.pos, str(number.value), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fff3a3"))
+ if notice_time > 0.0:
+  draw_string(font, Vector2(375, 105), notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("fff1a4"))
  draw_string(font, Vector2(40, 705), "WASD / phim mui ten | SPACE: danh | Q: skill | 1-3: chon the", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("a5b7c4"))
  if level_pending:
   draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.04, 0.1, 0.82))
