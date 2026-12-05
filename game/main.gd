@@ -16,6 +16,7 @@ var action_finger := -1
 var action_name := ""
 var action_origin := Vector2.ZERO
 var aim_dir := Vector2.ZERO
+var started := false
 var hp := 100.0
 var max_hp := 100.0
 var speed := 190.0
@@ -64,7 +65,7 @@ func _effect(pos: Vector2, color: Color, radius: float) -> void:
  effects.append({"pos": pos, "color": color, "radius": radius, "time": 0.30, "total": 0.30})
 
 func _process(delta: float) -> void:
- if level_pending or game_over:
+ if not started or level_pending or game_over:
   queue_redraw()
   return
  attack_cooldown = maxf(0.0, attack_cooldown - delta)
@@ -166,7 +167,10 @@ func _attack(aim: Vector2) -> void:
 
 func _skill_center(aim: Vector2) -> Vector2:
  if aim.length() > 0.2:
-  return hero + aim.normalized() * 100.0
+  var target := hero + aim.limit_length(1.0) * 190.0
+  target.x = clampf(target.x, ARENA.position.x, ARENA.end.x)
+  target.y = clampf(target.y, ARENA.position.y, ARENA.end.y)
+  return target
  var index := _closest_target(210.0)
  if index >= 0:
   return enemies[index].pos
@@ -217,6 +221,10 @@ func _choose_card(index: int) -> void:
 
 func _input(event: InputEvent) -> void:
  if event is InputEventKey and event.pressed and not event.echo:
+  if not started and event.keycode in [KEY_ENTER, KEY_SPACE]:
+   started = true
+   _sound("select")
+   return
   if level_pending and event.keycode in [KEY_1, KEY_2, KEY_3]:
    _choose_card(event.keycode - KEY_1)
   elif game_over and event.keycode == KEY_R:
@@ -241,6 +249,10 @@ func _input(event: InputEvent) -> void:
   _touch_move(999, event.position)
 
 func _touch_down(id: int, pos: Vector2) -> void:
+ if not started:
+  started = true
+  _sound("select")
+  return
  if level_pending:
   for i in range(3):
    if CARD_RECTS[i].has_point(pos):
@@ -269,7 +281,7 @@ func _touch_move(id: int, pos: Vector2) -> void:
   move_dir = (pos - joy_origin).limit_length(70.0) / 70.0
  elif id == action_finger:
   var drag := pos - action_origin
-  aim_dir = drag.normalized() if drag.length() > 22.0 else Vector2.ZERO
+  aim_dir = drag.limit_length(80.0) / 80.0 if drag.length() > 16.0 else Vector2.ZERO
 
 func _touch_up(id: int, pos: Vector2) -> void:
  if id == joy_finger:
@@ -285,20 +297,16 @@ func _touch_up(id: int, pos: Vector2) -> void:
   aim_dir = Vector2.ZERO
 
 func _draw() -> void:
- draw_rect(Rect2(0, 0, 1280, 720), Color("101c31"))
- draw_rect(ARENA, Color("273f48"))
- for x in range(48, 1242, 48):
-  draw_line(Vector2(x, 85), Vector2(x, 665), Color(0.4, 0.7, 0.67, 0.09), 1.0)
- for y in range(90, 665, 48):
-  draw_line(Vector2(38, y), Vector2(1242, y), Color(0.4, 0.7, 0.67, 0.09), 1.0)
- if action_finger != -1 and not level_pending and not game_over:
-  if action_name == "skill":
-   var preview := _skill_center(aim_dir)
-   draw_line(hero, preview, Color(0.8, 0.55, 1.0, 0.75), 3.0)
-   draw_circle(preview, 140.0, Color(0.70, 0.34, 0.95, 0.18))
-   draw_arc(preview, 140.0, 0.0, TAU, 48, Color("dca8ff"), 3.0)
-  elif aim_dir.length() > 0.2:
-   draw_line(hero, hero + aim_dir.normalized() * 265.0, Color("ffe08a"), 4.0)
+ draw_rect(Rect2(0, 0, 1280, 720), Color("12182d"))
+ draw_rect(ARENA, Color("486d6b"))
+ # Diamond tiles suggest an isometric street without changing 2D movement.
+ for row in range(12):
+  for col in range(17):
+   var tile_center := Vector2(75 + col * 72 + (row % 2) * 36, 112 + row * 48)
+   var tile := PackedVector2Array([tile_center + Vector2(0, -24), tile_center + Vector2(36, 0), tile_center + Vector2(0, 24), tile_center + Vector2(-36, 0)])
+   var tile_color := Color("557d76") if (row + col) % 2 == 0 else Color("4b726f")
+   draw_colored_polygon(tile, tile_color)
+ draw_rect(Rect2(38, 85, 1204, 580), Color("b5d4b6"), false, 3.0)
  for orb in orbs:
   draw_circle(orb.pos, 6.0, Color("81f1ff"))
  for e in enemies:
@@ -314,6 +322,19 @@ func _draw() -> void:
   var c: Color = effect.color
   c.a = fraction
   draw_arc(effect.pos, effect.radius * (1.0 - 0.5 * fraction), 0.0, TAU, 24, c, 3.0)
+ if action_finger != -1 and started and not level_pending and not game_over:
+  if action_name == "skill":
+   var preview := _skill_center(aim_dir)
+   draw_line(hero, preview, Color("ffe08a"), 5.0)
+   draw_circle(preview, 140.0, Color(0.8, 0.25, 1.0, 0.32))
+   draw_arc(preview, 140.0, 0.0, TAU, 64, Color("ffffff"), 5.0)
+   draw_circle(preview, 8.0, Color("ffffff"))
+   draw_line(preview + Vector2(-18, 0), preview + Vector2(18, 0), Color("ffffff"), 3.0)
+   draw_line(preview + Vector2(0, -18), preview + Vector2(0, 18), Color("ffffff"), 3.0)
+   var action_text := "THA DE TUNG SKILL" if skill_cooldown <= 0.0 else "DANG HOI CHIEU"
+   draw_string(ThemeDB.fallback_font, Vector2(450, 145), action_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color.WHITE)
+  elif aim_dir.length() > 0.2:
+   draw_line(hero, hero + aim_dir.normalized() * 265.0, Color("ffe08a"), 5.0)
  var origin := joy_origin if joy_finger != -1 else JOY_POS
  draw_circle(origin, 68.0, Color(0.65, 0.86, 0.91, 0.16))
  draw_circle(origin + move_dir * 50.0, 27.0, Color(0.55, 0.96, 0.86, 0.55))
@@ -338,6 +359,13 @@ func _draw() -> void:
   draw_rect(Rect2(0, 0, 1280, 720), Color(0.08, 0.02, 0.08, 0.8))
   draw_string(font, Vector2(470, 320), "THUA - HA %d QUAI" % kills, HORIZONTAL_ALIGNMENT_LEFT, -1, 35, Color.WHITE)
   draw_string(font, Vector2(420, 380), "CHAM MAN HINH HOAC BAM R DE CHOI LAI", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffd38b"))
+ if not started:
+  draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.07, 0.13, 0.88))
+  draw_string(font, Vector2(370, 235), "ROGUELIKE: BAN THU", HORIZONTAL_ALIGNMENT_LEFT, -1, 48, Color("a6f5d9"))
+  draw_string(font, Vector2(300, 310), "DI CHUYEN, DANH QUAI VA CHON THE NANG CAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
+  draw_rect(Rect2(435, 385, 410, 82), Color("416e84"))
+  draw_rect(Rect2(435, 385, 410, 82), Color("a6f5d9"), false, 3.0)
+  draw_string(font, Vector2(525, 438), "CHAM DE BAT DAU", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.WHITE)
 
 func _button(pos: Vector2, radius: float, label: String, color: Color, cooldown: float) -> void:
  draw_circle(pos, radius, Color(0.1, 0.13, 0.2, 0.75))
