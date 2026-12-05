@@ -1,17 +1,17 @@
 extends Node2D
 
 const Rules = preload("res://combat_rules.gd")
+const Upgrades = preload("res://upgrade_catalog.gd")
 const ATTACK_POS := Vector2(1140, 585)
 const SKILL_POS := Vector2(1000, 535)
 const JOY_POS := Vector2(155, 555)
 const ARENA := Rect2(38, 85, 1204, 580)
 const CARD_RECTS := [Rect2(140, 270, 300, 190), Rect2(490, 270, 300, 190), Rect2(840, 270, 300, 190)]
-const CARD_NAMES := ["SAT THUONG +25%", "TOC DO +15%", "HOI MAU +25"]
+@onready var joystick = $VirtualJoystick
+var offered_cards: Array = []
+var attack_interval := 0.30
 
 var hero := Vector2(640, 360)
-var move_dir := Vector2.ZERO
-var joy_origin := Vector2.ZERO
-var joy_finger := -1
 var action_finger := -1
 var action_name := ""
 var action_origin := Vector2.ZERO
@@ -40,6 +40,7 @@ var sound_players: Array[AudioStreamPlayer] = []
 
 func _ready() -> void:
  randomize()
+ _set_joystick_active(false)
  for pair in [["ui_up", KEY_W], ["ui_down", KEY_S], ["ui_left", KEY_A], ["ui_right", KEY_D]]:
   var key := InputEventKey.new()
   key.physical_keycode = pair[1]
@@ -52,6 +53,12 @@ func _ready() -> void:
   sound_players.append(player)
  _effect(hero, Color("61dfbc"), 34.0)
  queue_redraw()
+
+func _set_joystick_active(active: bool) -> void:
+ joystick.set_process_input(active)
+ joystick.visible = active
+ if not active:
+  joystick._reset()
 
 func _sound(name: String) -> void:
  for player in sound_players:
@@ -81,7 +88,8 @@ func _process(delta: float) -> void:
   _spawn_enemy()
   spawn_timer = maxf(0.35, 1.1 - kills * 0.003)
  var keyboard := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
- var direction := move_dir if move_dir.length() > 0.05 else keyboard
+ var joystick_direction: Vector2 = joystick.output
+ var direction := joystick_direction if joystick_direction.length() > 0.05 else keyboard
  hero += direction * speed * delta
  hero.x = clampf(hero.x, ARENA.position.x + 12.0, ARENA.end.x - 12.0)
  hero.y = clampf(hero.y, ARENA.position.y + 12.0, ARENA.end.y - 12.0)
@@ -99,6 +107,7 @@ func _process(delta: float) -> void:
     if hp <= 0.0:
      hp = 0.0
      game_over = true
+     _set_joystick_active(false)
      _sound("death")
      _effect(hero, Color("ff944e"), 90.0)
      break
@@ -115,7 +124,9 @@ func _process(delta: float) -> void:
    if xp >= Rules.xp_needed(level):
     xp -= Rules.xp_needed(level)
     level += 1
+    offered_cards = Upgrades.draw_three()
     level_pending = true
+    _set_joystick_active(false)
     _sound("level")
     _effect(hero, Color("ffe577"), 75.0)
     break
@@ -159,7 +170,7 @@ func _attack(aim: Vector2) -> void:
  var index := _closest_target(265.0, aim)
  if index < 0:
   return
- attack_cooldown = 0.30
+ attack_cooldown = attack_interval
  _sound("attack")
  var target: Vector2 = enemies[index].pos
  _effect(hero.lerp(target, 0.5), Color("ffe08a"), 45.0)
@@ -204,18 +215,28 @@ func _damage(index: int, amount: float) -> void:
 func _choose_card(index: int) -> void:
  if not level_pending:
   return
- match index:
-  0:
+ if index < 0 or index >= offered_cards.size():
+  return
+ match offered_cards[index].id:
+  "damage":
    bonus += 0.25
    notice = "SAT THUONG +25%% | DANH: %d | SKILL: %d" % [int(round(Rules.scaled_damage(18.0, bonus))), int(round(Rules.scaled_damage(40.0, bonus)))]
-  1:
+  "speed":
    speed *= 1.15
    notice = "TOC DO +15%% | TOC DO HIEN TAI: %d" % int(round(speed))
-  2:
+  "heal":
    hp = minf(max_hp, hp + 25.0)
    notice = "HOI MAU | HP: %d/%d" % [int(hp), int(max_hp)]
+  "max_hp":
+   max_hp += 20.0
+   hp = minf(max_hp, hp + 20.0)
+   notice = "MAU TOI DA +20 | HP: %d/%d" % [int(hp), int(max_hp)]
+  "attack_rate":
+   attack_interval = maxf(0.10, attack_interval * 0.85)
+   notice = "DANH NHANH HON | CHO: %.2f GIAY" % attack_interval
  notice_time = 2.5
  level_pending = false
+ _set_joystick_active(true)
  _sound("select")
  _effect(hero, Color("fff2ae"), 55.0)
 
@@ -223,6 +244,7 @@ func _input(event: InputEvent) -> void:
  if event is InputEventKey and event.pressed and not event.echo:
   if not started and event.keycode in [KEY_ENTER, KEY_SPACE]:
    started = true
+   _set_joystick_active(true)
    _sound("select")
    return
   if level_pending and event.keycode in [KEY_1, KEY_2, KEY_3]:
@@ -240,17 +262,11 @@ func _input(event: InputEvent) -> void:
    _touch_up(event.index, event.position)
  if event is InputEventScreenDrag:
   _touch_move(event.index, event.position)
- if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-  if event.pressed:
-   _touch_down(999, event.position)
-  else:
-   _touch_up(999, event.position)
- if event is InputEventMouseMotion and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
-  _touch_move(999, event.position)
 
 func _touch_down(id: int, pos: Vector2) -> void:
  if not started:
   started = true
+  _set_joystick_active(true)
   _sound("select")
   return
  if level_pending:
@@ -271,23 +287,14 @@ func _touch_down(id: int, pos: Vector2) -> void:
   action_name = "skill"
   action_origin = pos
   aim_dir = Vector2.ZERO
- elif pos.x < 360.0 and pos.y > 340.0 and joy_finger == -1:
-  joy_finger = id
-  joy_origin = pos
-  move_dir = Vector2.ZERO
 
 func _touch_move(id: int, pos: Vector2) -> void:
- if id == joy_finger:
-  move_dir = (pos - joy_origin).limit_length(70.0) / 70.0
- elif id == action_finger:
+ if id == action_finger:
   var drag := pos - action_origin
   aim_dir = drag.limit_length(80.0) / 80.0 if drag.length() > 16.0 else Vector2.ZERO
 
 func _touch_up(id: int, pos: Vector2) -> void:
- if id == joy_finger:
-  joy_finger = -1
-  move_dir = Vector2.ZERO
- elif id == action_finger:
+ if id == action_finger:
   _touch_move(id, pos)
   if action_name == "attack":
    _attack(aim_dir)
@@ -335,9 +342,6 @@ func _draw() -> void:
    draw_string(ThemeDB.fallback_font, Vector2(450, 145), action_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color.WHITE)
   elif aim_dir.length() > 0.2:
    draw_line(hero, hero + aim_dir.normalized() * 265.0, Color("ffe08a"), 5.0)
- var origin := joy_origin if joy_finger != -1 else JOY_POS
- draw_circle(origin, 68.0, Color(0.65, 0.86, 0.91, 0.16))
- draw_circle(origin + move_dir * 50.0, 27.0, Color(0.55, 0.96, 0.86, 0.55))
  _button(ATTACK_POS, 65.0, "DANH", Color("ffad62"), attack_cooldown)
  _button(SKILL_POS, 52.0, "SKILL", Color("c692ff"), skill_cooldown)
  var font := ThemeDB.fallback_font
@@ -354,7 +358,8 @@ func _draw() -> void:
   for i in range(3):
    draw_rect(CARD_RECTS[i], Color("384d6d"))
    draw_rect(CARD_RECTS[i], Color("a7d6d2"), false, 3.0)
-   draw_string(font, CARD_RECTS[i].position + Vector2(22, 100), CARD_NAMES[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
+   draw_string(font, CARD_RECTS[i].position + Vector2(18, 70), offered_cards[i].title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+   draw_string(font, CARD_RECTS[i].position + Vector2(18, 120), offered_cards[i].detail, HORIZONTAL_ALIGNMENT_LEFT, 265, 13, Color("c8e1d8"))
  if game_over:
   draw_rect(Rect2(0, 0, 1280, 720), Color(0.08, 0.02, 0.08, 0.8))
   draw_string(font, Vector2(470, 320), "THUA - HA %d QUAI" % kills, HORIZONTAL_ALIGNMENT_LEFT, -1, 35, Color.WHITE)
