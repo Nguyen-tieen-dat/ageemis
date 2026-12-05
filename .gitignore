@@ -1,0 +1,16 @@
+# Godot generated files
+.godot/
+.import/
+*.import.tmp
+
+# Local SDKs, build artifacts, and secrets
+.cache/
+.local/
+toolchain/
+.android/
+artifacts/
+*.apk
+*.aab
+*.jks
+*.keystore
+.env
