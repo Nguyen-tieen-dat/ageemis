@@ -20,3 +20,16 @@ Bản cập nhật chưa được build/test trên điện thoại. Đây không
 5 âm OGG mới sinh bằng jsfxr (repo `chr15m/jsfxr`, Unlicense được lưu trong `game/audio/jsfxr_UNLICENSE.txt`) và chuyển sang OGG Vorbis. 8 file WAV cũ do mã tổng hợp của bản thử trước tạo; không phải file âm hoàn thiện. Các sự kiện dùng chung renderer vòng/spark, không được coi là VFX riêng hoàn thiện theo yêu cầu gốc.
 
 Giới hạn thử nghiệm: tối đa 6 kênh âm, tối đa 2 âm cùng tên đồng thời, 40 hiệu ứng hiển thị. Các giới hạn và bước chân mỗi 0,32 giây chưa được đo trên máy Android yếu; cần thực nghiệm và điều chỉnh.
+
+## Bổ sung sự kiện UI — bản cập nhật Menu và luồng trận
+
+Các sự kiện dưới đây **dùng tạm âm có sẵn**, chưa phải SFX/VFX riêng; không được coi là hoàn thành theo yêu cầu gốc. Âm lượng đã tách bus `Music`/`SFX`/`UI` trong `default_bus_layout.tres`.
+
+| Sự kiện đang có | SFX | VFX bản thử | Trạng thái |
+|---|---|---|---|
+| Bấm nút menu/nút cài đặt | `select.wav` (tạm) | không có | Tạm dùng chung; cần âm bấm nút riêng |
+| Chọn vũ khí / đổi trang danh sách | `select.wav` (tạm) | viền sáng ô chọn | Tạm; chưa có âm riêng từng loại |
+| Bắt đầu trận từ menu | `select.wav` (tạm) | chuyển cảnh cắt thẳng | Cần hiệu ứng chuyển cảnh riêng |
+| Thắng trận | `select.wav` (tạm) | overlay chữ THANG! | Tạm; cần âm/VFX thắng riêng |
+| Thua trận | `death.wav` | overlay chữ THUA + vòng cam | Dùng lại âm chết; cần riêng |
+| Mục tiêu bảo vệ bị đánh | `hurt.wav` (tạm) | vòng đỏ tại mục tiêu | Tạm; luật bảo vệ còn là bản thử |

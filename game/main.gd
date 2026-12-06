@@ -3,7 +3,6 @@ extends Node2D
 const Rules = preload("res://combat_rules.gd")
 const Upgrades = preload("res://upgrade_catalog.gd")
 const World = preload("res://world_generator.gd")
-const Weapons = preload("res://weapon_database.gd")
 const ATTACK_POS := Vector2(1140, 585)
 const SKILL_POS := Vector2(1000, 535)
 const JOY_POS := Vector2(155, 555)
@@ -15,6 +14,17 @@ var weapon_damage := 20.4
 var weapon_range := 119.0
 var weapon_knockback := 27.0
 var weapon_hits := 0
+var weapon_name := "VU KHI"
+var weapon_rarity := "F"
+var weapon_passive := ""
+var match_time := 0.0
+var mode_id := "survival"
+var mode_tier := 0
+var target_pos := Vector2.ZERO
+var target_hp := 0.0
+var target_max_hp := 0.0
+var finish_timer := -1.0
+var finish_win := false
 
 var hero := Vector2.ZERO
 var facing := Vector2.RIGHT
@@ -38,7 +48,6 @@ var attack_cooldown := 0.0
 var skill_cooldown := 0.0
 var footstep_timer := 0.0
 var level_pending := false
-var game_over := false
 var enemies: Array[Dictionary] = []
 var orbs: Array[Dictionary] = []
 var effects: Array[Dictionary] = []
@@ -50,12 +59,21 @@ var sound_players: Array[AudioStreamPlayer] = []
 
 func _ready() -> void:
  randomize()
- var starter: Dictionary = Weapons.find_by_id(Weapons.load_all(), "K01-V01")
+ mode_id = RunConfig.mode_id
+ mode_tier = RunConfig.mode_tier
+ var starter: Dictionary = RunConfig.current_weapon()
  if not starter.is_empty():
   weapon_damage = float(starter.get("damage", 20.4))
   weapon_range = float(starter.get("range_px", 119.0))
   weapon_knockback = float(starter.get("knockback_px", 27.0))
   attack_interval = 1.0 / maxf(0.1, float(starter.get("attacks_per_second", 1.42)))
+  weapon_name = String(starter.get("name", "VU KHI")).to_upper()
+  weapon_rarity = String(starter.get("rarity_display", "F"))
+  weapon_passive = String(starter.get("passive_id", ""))
+ if mode_id == "protect":
+  target_max_hp = GameRules.PROTECT_TARGET_HP
+  target_hp = target_max_hp
+  target_pos = Vector2(120.0, -80.0)
  _set_joystick_active(false)
  for pair in [["ui_up", KEY_W], ["ui_down", KEY_S], ["ui_left", KEY_A], ["ui_right", KEY_D]]:
   var key := InputEventKey.new()
@@ -67,6 +85,7 @@ func _ready() -> void:
   sounds[name] = load("res://audio/" + name + ".ogg")
  for i in range(6):
   var player := AudioStreamPlayer.new()
+  player.bus = "SFX"
   add_child(player)
   sound_players.append(player)
  _effect(hero, Color("61dfbc"), 34.0)
@@ -99,10 +118,16 @@ func _effect(pos: Vector2, color: Color, radius: float) -> void:
  effects.append({"pos": pos, "color": color, "radius": radius, "time": 0.30, "total": 0.30})
 
 func _process(delta: float) -> void:
- if not started or level_pending or game_over:
+ if not started or level_pending or finish_timer >= 0.0:
+  if finish_timer >= 0.0:
+   finish_timer -= delta
+   if finish_timer <= 0.0:
+    get_tree().change_scene_to_file("res://ui/results.tscn")
+    return
   queue_redraw()
   return
  world_time += delta
+ match_time += delta
  attack_cooldown = maxf(0.0, attack_cooldown - delta)
  attack_anim = maxf(0.0, attack_anim - delta)
  var skill_was_cooling := skill_cooldown > 0.0
@@ -142,21 +167,27 @@ func _process(delta: float) -> void:
    e.pos += e.knock_velocity * move_time
    e.knock_time -= move_time
    continue
-  if diff.length() > 18.0:
-   e.pos += diff.normalized() * e.speed * delta
+  var player_close: bool = diff.length() <= 18.0
+  var target_close: bool = mode_id == "protect" and e.pos.distance_to(target_pos) <= 18.0
+  if not player_close and not target_close:
+   var chase: Vector2 = (target_pos if mode_id == "protect" else hero) - e.pos
+   e.pos += chase.normalized() * e.speed * delta
   else:
    e.touch_cd -= delta
    if e.touch_cd <= 0.0:
-    hp -= 8.0
     e.touch_cd = 0.8
-    _effect(hero, Color("ff5775"), 30.0)
-    _sound("hurt")
+    if player_close:
+     hp -= 8.0
+     _effect(hero, Color("ff5775"), 30.0)
+     _sound("hurt")
+     if RunConfig.vibration_enabled():
+      Input.vibrate_handheld(50)
+    elif target_close:
+     target_hp -= 8.0
+     _effect(target_pos, Color("ff5775"), 30.0)
+     _sound("hurt")
     if hp <= 0.0:
      hp = 0.0
-     game_over = true
-     _set_joystick_active(false)
-     _sound("death")
-     _effect(hero, Color("ff944e"), 90.0)
      break
  for i in range(orbs.size() - 1, -1, -1):
   var orb: Dictionary = orbs[i]
@@ -184,6 +215,9 @@ func _process(delta: float) -> void:
   effects[i].time -= delta
   if effects[i].time <= 0.0:
    effects.remove_at(i)
+ var state := GameRules.evaluate(mode_id, mode_tier, match_time, kills, hp > 0.0, target_hp > 0.0)
+ if state != GameRules.MatchState.PLAYING:
+  _finish(state == GameRules.MatchState.WIN)
  queue_redraw()
 
 func _spawn_enemy() -> void:
@@ -217,7 +251,7 @@ func _closest_target(range_limit: float, aim: Vector2 = Vector2.ZERO) -> int:
  return best
 
 func _attack(aim: Vector2) -> void:
- if attack_cooldown > 0.0 or game_over or level_pending:
+ if attack_cooldown > 0.0 or finish_timer >= 0.0 or level_pending:
   return
  var index := _closest_target(weapon_range, aim)
  if index < 0:
@@ -231,7 +265,7 @@ func _attack(aim: Vector2) -> void:
  var strike_direction := (target - hero).normalized()
  facing = strike_direction
  weapon_hits += 1
- var passive_multiplier := 1.3 if weapon_hits % 4 == 0 else 1.0
+ var passive_multiplier := 1.3 if weapon_passive == "P01" and weapon_hits % 4 == 0 else 1.0
  _effect(hero.lerp(target, 0.5), Color("ffe08a"), 45.0)
  _damage(index, Rules.scaled_damage(weapon_damage, bonus) * passive_multiplier, strike_direction * weapon_knockback)
 
@@ -244,7 +278,7 @@ func _skill_center(aim: Vector2) -> Vector2:
  return hero
 
 func _skill(aim: Vector2) -> void:
- if skill_cooldown > 0.0 or game_over or level_pending:
+ if skill_cooldown > 0.0 or finish_timer >= 0.0 or level_pending:
   return
  skill_cooldown = 4.0
  var center := _skill_center(aim)
@@ -271,6 +305,28 @@ func _damage(index: int, amount: float, knockback: Vector2 = Vector2.ZERO) -> vo
   orbs.append({"pos": e.pos})
   _effect(e.pos, Color("ff765a"), 50.0)
   enemies.remove_at(index)
+
+func _finish(win: bool) -> void:
+ if finish_timer >= 0.0:
+  return
+ finish_timer = 1.2
+ finish_win = win
+ _set_joystick_active(false)
+ RunConfig.record_result(win, kills, match_time, level)
+ if win:
+  _sound("select")
+ else:
+  _sound("death")
+  _effect(hero, Color("ff944e"), 90.0)
+
+func _objective_progress() -> String:
+ var goal := GameRules.goal_value(mode_id, mode_tier)
+ if GameRules.is_kill_goal(mode_id):
+  return "DA HA %d/%d" % [kills, int(goal)]
+ var progress := "%s/%s" % [GameRules.clock_text(match_time), GameRules.clock_text(goal)]
+ if mode_id == "protect":
+  progress += " | MUC TIEU %d HP" % int(maxf(0.0, target_hp))
+ return progress
 
 func _choose_card(index: int) -> void:
  if not level_pending:
@@ -309,8 +365,6 @@ func _input(event: InputEvent) -> void:
    return
   if level_pending and event.keycode in [KEY_1, KEY_2, KEY_3]:
    _choose_card(event.keycode - KEY_1)
-  elif game_over and event.keycode == KEY_R:
-   get_tree().reload_current_scene()
   elif event.keycode == KEY_SPACE:
    _attack(Vector2.ZERO)
   elif event.keycode == KEY_Q:
@@ -334,9 +388,6 @@ func _touch_down(id: int, pos: Vector2) -> void:
    if CARD_RECTS[i].has_point(pos):
     _choose_card(i)
     return
- if game_over:
-  get_tree().reload_current_scene()
-  return
  if pos.distance_to(ATTACK_POS) < 88.0 and action_finger == -1:
   action_finger = id
   action_name = "attack"
@@ -389,6 +440,11 @@ func _draw() -> void:
  _draw_world()
  for orb in orbs:
   draw_circle(orb.pos, 6.0, Color("81f1ff"))
+ if mode_id == "protect":
+  draw_rect(Rect2(target_pos + Vector2(-18, -26), Vector2(36, 40)), Color("d9c27a"))
+  draw_rect(Rect2(target_pos + Vector2(-12, -20), Vector2(24, 14)), Color("8a7340"))
+  draw_rect(Rect2(target_pos + Vector2(-22, -38), Vector2(44, 8)), Color("22303c"))
+  draw_rect(Rect2(target_pos + Vector2(-22, -50), Vector2(44.0 * clampf(target_hp / maxf(1.0, target_max_hp), 0.0, 1.0), 8.0)), Color("6fe08a"))
  for e in enemies:
   var wobble := sin(world_time * 6.0 + e.pos.x * 0.01) * 2.0
   draw_circle(e.pos + Vector2(0, 8), 17.0, Color(0, 0, 0, 0.28))
@@ -413,7 +469,7 @@ func _draw() -> void:
   for n in range(4):
    var ray := Vector2.RIGHT.rotated(n * PI / 2.0 + 0.4)
    draw_line(effect.pos + ray * ring_radius * 0.7, effect.pos + ray * ring_radius * 1.1, c, 2.0)
- if action_finger != -1 and started and not level_pending and not game_over:
+ if action_finger != -1 and started and not level_pending and finish_timer < 0.0:
   if action_name == "skill":
    var preview := _skill_center(aim_dir)
    draw_line(hero, preview, Color("ffe08a"), 5.0)
@@ -427,14 +483,16 @@ func _draw() -> void:
  for number in floating_numbers:
   draw_string(ThemeDB.fallback_font, number.pos, str(number.value), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fff3a3"))
  draw_set_transform(Vector2.ZERO)
- if action_finger != -1 and action_name == "skill" and started and not level_pending and not game_over:
+ if action_finger != -1 and action_name == "skill" and started and not level_pending and finish_timer < 0.0:
   var action_text := "THA DE TUNG SKILL" if skill_cooldown <= 0.0 else "DANG HOI CHIEU"
   draw_string(ThemeDB.fallback_font, Vector2(450, 145), action_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color.WHITE)
  _button(ATTACK_POS, 65.0, "DANH", Color("ffad62"), attack_cooldown)
  _button(SKILL_POS, 52.0, "SKILL", Color("c692ff"), skill_cooldown)
  var font := ThemeDB.fallback_font
  draw_string(font, Vector2(45, 38), "HP %d/%d    CAP %d    XP %d/%d    HA %d" % [int(hp), int(max_hp), level, xp, Rules.xp_needed(level), kills], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
- draw_string(font, Vector2(45, 66), "KIEM DON F+ | TOC %d | DANH %d | SKILL %d" % [int(round(speed)), int(round(Rules.scaled_damage(weapon_damage, bonus))), int(round(Rules.scaled_damage(40.0, bonus)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("8ef0d4"))
+ draw_string(font, Vector2(45, 66), "%s %s | TOC %d | DANH %d | SKILL %d" % [weapon_name, weapon_rarity, int(round(speed)), int(round(Rules.scaled_damage(weapon_damage, bonus))), int(round(Rules.scaled_damage(40.0, bonus)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("8ef0d4"))
+ draw_string(font, Vector2(760, 38), GameRules.objective_text(mode_id, mode_tier), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fff0a0"))
+ draw_string(font, Vector2(760, 66), _objective_progress(), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("8ef0d4"))
  if notice_time > 0.0:
   draw_string(font, Vector2(375, 105), notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("fff1a4"))
  draw_string(font, Vector2(40, 705), "WASD / phim mui ten | SPACE: danh | Q: skill | 1-3: chon the", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("a5b7c4"))
@@ -446,10 +504,11 @@ func _draw() -> void:
    draw_rect(CARD_RECTS[i], Color("a7d6d2"), false, 3.0)
    draw_string(font, CARD_RECTS[i].position + Vector2(18, 70), offered_cards[i].title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
    draw_string(font, CARD_RECTS[i].position + Vector2(18, 120), offered_cards[i].detail, HORIZONTAL_ALIGNMENT_LEFT, 265, 13, Color("c8e1d8"))
- if game_over:
+ if finish_timer >= 0.0:
   draw_rect(Rect2(0, 0, 1280, 720), Color(0.08, 0.02, 0.08, 0.8))
-  draw_string(font, Vector2(470, 320), "THUA - HA %d QUAI" % kills, HORIZONTAL_ALIGNMENT_LEFT, -1, 35, Color.WHITE)
-  draw_string(font, Vector2(420, 380), "CHAM MAN HINH HOAC BAM R DE CHOI LAI", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffd38b"))
+  var end_text := "THANG!" if finish_win else "THUA - HA %d QUAI" % kills
+  draw_string(font, Vector2(440, 320), end_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 35, Color.WHITE)
+  draw_string(font, Vector2(420, 380), "CHUYEN SANG MAN HINH KET QUA...", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffd38b"))
  if not started:
   draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.07, 0.13, 0.88))
   draw_string(font, Vector2(370, 235), "AGEEMIS", HORIZONTAL_ALIGNMENT_LEFT, -1, 48, Color("a6f5d9"))
