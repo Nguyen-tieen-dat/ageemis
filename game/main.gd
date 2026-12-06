@@ -27,6 +27,7 @@ var kills := 0
 var spawn_timer := 0.7
 var attack_cooldown := 0.0
 var skill_cooldown := 0.0
+var footstep_timer := 0.0
 var level_pending := false
 var game_over := false
 var enemies: Array[Dictionary] = []
@@ -47,6 +48,8 @@ func _ready() -> void:
   InputMap.action_add_event(pair[0], key)
  for name in ["attack", "skill", "hit", "pickup", "level", "select", "hurt", "death"]:
   sounds[name] = load("res://audio/" + name + ".wav")
+ for name in ["enemy_spawn", "enemy_die", "step", "no_target", "skill_ready"]:
+  sounds[name] = load("res://audio/" + name + ".ogg")
  for i in range(6):
   var player := AudioStreamPlayer.new()
   add_child(player)
@@ -61,14 +64,23 @@ func _set_joystick_active(active: bool) -> void:
   joystick._reset()
 
 func _sound(name: String) -> void:
+ var playing_same := 0
+ for player in sound_players:
+  if player.playing and player.get_meta("effect_name", "") == name:
+   playing_same += 1
+ if playing_same >= 2 or not sounds.has(name):
+  return
  for player in sound_players:
   if not player.playing:
-   player.stream = sounds.get(name)
+   player.set_meta("effect_name", name)
+   player.stream = sounds[name]
    player.volume_db = -10.0
    player.play()
    return
 
 func _effect(pos: Vector2, color: Color, radius: float) -> void:
+ if effects.size() >= 40:
+  return
  effects.append({"pos": pos, "color": color, "radius": radius, "time": 0.30, "total": 0.30})
 
 func _process(delta: float) -> void:
@@ -76,7 +88,11 @@ func _process(delta: float) -> void:
   queue_redraw()
   return
  attack_cooldown = maxf(0.0, attack_cooldown - delta)
+ var skill_was_cooling := skill_cooldown > 0.0
  skill_cooldown = maxf(0.0, skill_cooldown - delta)
+ if skill_was_cooling and skill_cooldown <= 0.0:
+  _sound("skill_ready")
+  _effect(hero, Color("c986ff"), 36.0)
  notice_time = maxf(0.0, notice_time - delta)
  for i in range(floating_numbers.size() - 1, -1, -1):
   floating_numbers[i].time -= delta
@@ -90,6 +106,11 @@ func _process(delta: float) -> void:
  var keyboard := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
  var joystick_direction: Vector2 = joystick.output
  var direction := joystick_direction if joystick_direction.length() > 0.05 else keyboard
+ footstep_timer = maxf(0.0, footstep_timer - delta)
+ if direction.length() > 0.15 and footstep_timer <= 0.0:
+  footstep_timer = 0.32
+  _sound("step")
+  _effect(hero + Vector2(0, 13), Color("b4d6a4"), 13.0)
  hero += direction * speed * delta
  hero.x = clampf(hero.x, ARENA.position.x + 12.0, ARENA.end.x - 12.0)
  hero.y = clampf(hero.y, ARENA.position.y + 12.0, ARENA.end.y - 12.0)
@@ -147,6 +168,7 @@ func _spawn_enemy() -> void:
   2: pos = Vector2(ARENA.position.x, randf_range(ARENA.position.y, ARENA.end.y))
   _: pos = Vector2(ARENA.end.x, randf_range(ARENA.position.y, ARENA.end.y))
  enemies.append({"pos": pos, "hp": 35.0, "speed": randf_range(43.0, 68.0), "touch_cd": 0.0})
+ _sound("enemy_spawn")
  _effect(pos, Color("ff9f75"), 25.0)
 
 func _closest_target(range_limit: float, aim: Vector2 = Vector2.ZERO) -> int:
@@ -169,6 +191,8 @@ func _attack(aim: Vector2) -> void:
   return
  var index := _closest_target(265.0, aim)
  if index < 0:
+  _sound("no_target")
+  _effect(hero, Color("d2d8ee"), 20.0)
   return
  attack_cooldown = attack_interval
  _sound("attack")
@@ -208,6 +232,7 @@ func _damage(index: int, amount: float) -> void:
  _sound("hit")
  if e.hp <= 0.0:
   kills += 1
+  _sound("enemy_die")
   orbs.append({"pos": e.pos})
   _effect(e.pos, Color("ff765a"), 50.0)
   enemies.remove_at(index)
@@ -328,7 +353,11 @@ func _draw() -> void:
   var fraction: float = effect.time / effect.total
   var c: Color = effect.color
   c.a = fraction
-  draw_arc(effect.pos, effect.radius * (1.0 - 0.5 * fraction), 0.0, TAU, 24, c, 3.0)
+  var ring_radius: float = effect.radius * (1.0 - 0.5 * fraction)
+  draw_arc(effect.pos, ring_radius, 0.0, TAU, 24, c, 3.0)
+  for n in range(4):
+   var ray := Vector2.RIGHT.rotated(n * PI / 2.0 + 0.4)
+   draw_line(effect.pos + ray * ring_radius * 0.7, effect.pos + ray * ring_radius * 1.1, c, 2.0)
  if action_finger != -1 and started and not level_pending and not game_over:
   if action_name == "skill":
    var preview := _skill_center(aim_dir)
