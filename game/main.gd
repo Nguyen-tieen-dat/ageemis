@@ -2,16 +2,25 @@ extends Node2D
 
 const Rules = preload("res://combat_rules.gd")
 const Upgrades = preload("res://upgrade_catalog.gd")
+const World = preload("res://world_generator.gd")
+const Weapons = preload("res://weapon_database.gd")
 const ATTACK_POS := Vector2(1140, 585)
 const SKILL_POS := Vector2(1000, 535)
 const JOY_POS := Vector2(155, 555)
-const ARENA := Rect2(38, 85, 1204, 580)
 const CARD_RECTS := [Rect2(140, 270, 300, 190), Rect2(490, 270, 300, 190), Rect2(840, 270, 300, 190)]
 @onready var joystick = $VirtualJoystick
 var offered_cards: Array = []
-var attack_interval := 0.30
+var attack_interval := 1.0 / 1.42
+var weapon_damage := 20.4
+var weapon_range := 119.0
+var weapon_knockback := 27.0
+var weapon_hits := 0
 
-var hero := Vector2(640, 360)
+var hero := Vector2.ZERO
+var facing := Vector2.RIGHT
+var walk_phase := 0.0
+var world_time := 0.0
+var attack_anim := 0.0
 var action_finger := -1
 var action_name := ""
 var action_origin := Vector2.ZERO
@@ -41,6 +50,12 @@ var sound_players: Array[AudioStreamPlayer] = []
 
 func _ready() -> void:
  randomize()
+ var starter: Dictionary = Weapons.find_by_id(Weapons.load_all(), "K01-V01")
+ if not starter.is_empty():
+  weapon_damage = float(starter.get("damage", 20.4))
+  weapon_range = float(starter.get("range_px", 119.0))
+  weapon_knockback = float(starter.get("knockback_px", 27.0))
+  attack_interval = 1.0 / maxf(0.1, float(starter.get("attacks_per_second", 1.42)))
  _set_joystick_active(false)
  for pair in [["ui_up", KEY_W], ["ui_down", KEY_S], ["ui_left", KEY_A], ["ui_right", KEY_D]]:
   var key := InputEventKey.new()
@@ -87,7 +102,9 @@ func _process(delta: float) -> void:
  if not started or level_pending or game_over:
   queue_redraw()
   return
+ world_time += delta
  attack_cooldown = maxf(0.0, attack_cooldown - delta)
+ attack_anim = maxf(0.0, attack_anim - delta)
  var skill_was_cooling := skill_cooldown > 0.0
  skill_cooldown = maxf(0.0, skill_cooldown - delta)
  if skill_was_cooling and skill_cooldown <= 0.0:
@@ -111,11 +128,20 @@ func _process(delta: float) -> void:
   footstep_timer = 0.32
   _sound("step")
   _effect(hero + Vector2(0, 13), Color("b4d6a4"), 13.0)
+ if direction.length() > 0.15:
+  facing = direction.normalized()
+  walk_phase += delta * 10.0
  hero += direction * speed * delta
- hero.x = clampf(hero.x, ARENA.position.x + 12.0, ARENA.end.x - 12.0)
- hero.y = clampf(hero.y, ARENA.position.y + 12.0, ARENA.end.y - 12.0)
+ for i in range(enemies.size() - 1, -1, -1):
+  if hero.distance_squared_to(enemies[i].pos) > 1800.0 * 1800.0:
+   enemies.remove_at(i)
  for e in enemies:
   var diff: Vector2 = hero - e.pos
+  if e.knock_time > 0.0:
+   var move_time: float = minf(delta, e.knock_time)
+   e.pos += e.knock_velocity * move_time
+   e.knock_time -= move_time
+   continue
   if diff.length() > 18.0:
    e.pos += diff.normalized() * e.speed * delta
   else:
@@ -135,6 +161,9 @@ func _process(delta: float) -> void:
  for i in range(orbs.size() - 1, -1, -1):
   var orb: Dictionary = orbs[i]
   var to_hero: Vector2 = hero - orb.pos
+  if to_hero.length() > 1800.0:
+   orbs.remove_at(i)
+   continue
   if to_hero.length() < 90.0:
    orb.pos += to_hero.normalized() * 250.0 * delta
   if hero.distance_to(orb.pos) < 20.0:
@@ -161,13 +190,14 @@ func _spawn_enemy() -> void:
  if enemies.size() >= 60:
   return
  var side := randi() % 4
- var pos := Vector2.ZERO
+ var offset := Vector2.ZERO
  match side:
-  0: pos = Vector2(randf_range(ARENA.position.x, ARENA.end.x), ARENA.position.y)
-  1: pos = Vector2(randf_range(ARENA.position.x, ARENA.end.x), ARENA.end.y)
-  2: pos = Vector2(ARENA.position.x, randf_range(ARENA.position.y, ARENA.end.y))
-  _: pos = Vector2(ARENA.end.x, randf_range(ARENA.position.y, ARENA.end.y))
- enemies.append({"pos": pos, "hp": 35.0, "speed": randf_range(43.0, 68.0), "touch_cd": 0.0})
+  0: offset = Vector2(randf_range(-720.0, 720.0), -455.0)
+  1: offset = Vector2(randf_range(-720.0, 720.0), 455.0)
+  2: offset = Vector2(-740.0, randf_range(-440.0, 440.0))
+  _: offset = Vector2(740.0, randf_range(-440.0, 440.0))
+ var pos := hero + offset
+ enemies.append({"pos": pos, "hp": 35.0, "speed": randf_range(43.0, 68.0), "touch_cd": 0.0, "knock_time": 0.0, "knock_velocity": Vector2.ZERO})
  _sound("enemy_spawn")
  _effect(pos, Color("ff9f75"), 25.0)
 
@@ -189,23 +219,25 @@ func _closest_target(range_limit: float, aim: Vector2 = Vector2.ZERO) -> int:
 func _attack(aim: Vector2) -> void:
  if attack_cooldown > 0.0 or game_over or level_pending:
   return
- var index := _closest_target(265.0, aim)
+ var index := _closest_target(weapon_range, aim)
  if index < 0:
   _sound("no_target")
   _effect(hero, Color("d2d8ee"), 20.0)
   return
  attack_cooldown = attack_interval
+ attack_anim = 0.25
  _sound("attack")
  var target: Vector2 = enemies[index].pos
+ var strike_direction := (target - hero).normalized()
+ facing = strike_direction
+ weapon_hits += 1
+ var passive_multiplier := 1.3 if weapon_hits % 4 == 0 else 1.0
  _effect(hero.lerp(target, 0.5), Color("ffe08a"), 45.0)
- _damage(index, Rules.scaled_damage(18.0, bonus))
+ _damage(index, Rules.scaled_damage(weapon_damage, bonus) * passive_multiplier, strike_direction * weapon_knockback)
 
 func _skill_center(aim: Vector2) -> Vector2:
  if aim.length() > 0.2:
-  var target := hero + aim.limit_length(1.0) * 190.0
-  target.x = clampf(target.x, ARENA.position.x, ARENA.end.x)
-  target.y = clampf(target.y, ARENA.position.y, ARENA.end.y)
-  return target
+  return hero + aim.limit_length(1.0) * 190.0
  var index := _closest_target(210.0)
  if index >= 0:
   return enemies[index].pos
@@ -222,11 +254,14 @@ func _skill(aim: Vector2) -> void:
   if center.distance_to(enemies[i].pos) <= 140.0:
    _damage(i, Rules.scaled_damage(40.0, bonus))
 
-func _damage(index: int, amount: float) -> void:
+func _damage(index: int, amount: float, knockback: Vector2 = Vector2.ZERO) -> void:
  if index < 0 or index >= enemies.size():
   return
  var e: Dictionary = enemies[index]
  e.hp -= amount
+ if knockback.length_squared() > 0.0:
+  e.knock_velocity = knockback / 0.15
+  e.knock_time = 0.15
  floating_numbers.append({"pos": e.pos + Vector2(-12, -24), "value": int(round(amount)), "time": 0.8})
  _effect(e.pos, Color("ffd591"), 32.0)
  _sound("hit")
@@ -245,7 +280,7 @@ func _choose_card(index: int) -> void:
  match offered_cards[index].id:
   "damage":
    bonus += 0.25
-   notice = "SAT THUONG +25%% | DANH: %d | SKILL: %d" % [int(round(Rules.scaled_damage(18.0, bonus))), int(round(Rules.scaled_damage(40.0, bonus)))]
+   notice = "SAT THUONG +25%% | DANH: %d | SKILL: %d" % [int(round(Rules.scaled_damage(weapon_damage, bonus))), int(round(Rules.scaled_damage(40.0, bonus)))]
   "speed":
    speed *= 1.15
    notice = "TOC DO +15%% | TOC DO HIEN TAI: %d" % int(round(speed))
@@ -328,27 +363,47 @@ func _touch_up(id: int, pos: Vector2) -> void:
   action_finger = -1
   aim_dir = Vector2.ZERO
 
+func _draw_world() -> void:
+ var tile_w: float = World.TILE_WIDTH
+ var tile_h: float = World.TILE_HEIGHT
+ var first_row := floori((hero.y - 360.0) / tile_h) - 2
+ var last_row := floori((hero.y + 360.0) / tile_h) + 2
+ var first_col := floori((hero.x - 640.0) / tile_w) - 2
+ var last_col := floori((hero.x + 640.0) / tile_w) + 2
+ for row in range(first_row, last_row + 1):
+  for col in range(first_col, last_col + 1):
+   var center := Vector2(col * tile_w + posmod(row, 2) * tile_w * 0.5, row * tile_h)
+   var points := PackedVector2Array([center + Vector2(0, -24), center + Vector2(36, 0), center + Vector2(0, 24), center + Vector2(-36, 0)])
+   var variation: int = World.variation(col, row)
+   var color := Color("618c82") if variation % 2 == 0 else Color("527c76")
+   if World.is_street(col, row):
+    color = Color("718989") if variation % 2 == 0 else Color("627d7d")
+   draw_colored_polygon(points, color)
+   if variation == 1 and not World.is_street(col, row):
+    draw_rect(Rect2(center + Vector2(-4, -5), Vector2(8, 10)), Color("b2c98d"))
+
 func _draw() -> void:
- draw_rect(Rect2(0, 0, 1280, 720), Color("12182d"))
- draw_rect(ARENA, Color("486d6b"))
- # Diamond tiles suggest an isometric street without changing 2D movement.
- for row in range(12):
-  for col in range(17):
-   var tile_center := Vector2(75 + col * 72 + (row % 2) * 36, 112 + row * 48)
-   var tile := PackedVector2Array([tile_center + Vector2(0, -24), tile_center + Vector2(36, 0), tile_center + Vector2(0, 24), tile_center + Vector2(-36, 0)])
-   var tile_color := Color("557d76") if (row + col) % 2 == 0 else Color("4b726f")
-   draw_colored_polygon(tile, tile_color)
- draw_rect(Rect2(38, 85, 1204, 580), Color("b5d4b6"), false, 3.0)
+ draw_rect(Rect2(0, 0, 1280, 720), Color("1c3340"))
+ # Camera moves the world; the controls remain in fixed screen coordinates.
+ draw_set_transform(Vector2(640, 360) - hero)
+ _draw_world()
  for orb in orbs:
   draw_circle(orb.pos, 6.0, Color("81f1ff"))
  for e in enemies:
-  draw_circle(e.pos + Vector2(0, 5), 17.0, Color(0, 0, 0, 0.3))
-  draw_circle(e.pos, 15.0, Color("ee795a"))
-  draw_circle(e.pos + Vector2(-5, -3), 3.0, Color("341f3c"))
-  draw_circle(e.pos + Vector2(5, -3), 3.0, Color("341f3c"))
- draw_circle(hero + Vector2(0, 6), 18.0, Color(0, 0, 0, 0.3))
- draw_circle(hero, 16.0, Color("67e2bc"))
- draw_circle(hero + Vector2(5, -4), 4.0, Color("132a3b"))
+  var wobble := sin(world_time * 6.0 + e.pos.x * 0.01) * 2.0
+  draw_circle(e.pos + Vector2(0, 8), 17.0, Color(0, 0, 0, 0.28))
+  draw_rect(Rect2(e.pos + Vector2(-14, -14 + wobble), Vector2(28, 27)), Color("ee795a"))
+  draw_rect(Rect2(e.pos + Vector2(-8, -6 + wobble), Vector2(4, 4)), Color("341f3c"))
+  draw_rect(Rect2(e.pos + Vector2(4, -6 + wobble), Vector2(4, 4)), Color("341f3c"))
+ var step := sin(walk_phase) * 3.0
+ draw_circle(hero + Vector2(0, 11), 17.0, Color(0, 0, 0, 0.3))
+ draw_rect(Rect2(hero + Vector2(-10, 8 + step), Vector2(7, 9)), Color("293e52"))
+ draw_rect(Rect2(hero + Vector2(3, 8 - step), Vector2(7, 9)), Color("293e52"))
+ draw_rect(Rect2(hero + Vector2(-13, -13), Vector2(26, 24)), Color("67e2bc"))
+ draw_rect(Rect2(hero + Vector2(-9, -21), Vector2(18, 12)), Color("fff0c5"))
+ draw_rect(Rect2(hero + Vector2(3, -17), Vector2(3, 3)), Color("132a3b"))
+ if attack_anim > 0.0:
+  draw_line(hero, hero + facing * 35.0 + Vector2(0, -8), Color("ffe08a"), 6.0)
  for effect in effects:
   var fraction: float = effect.time / effect.total
   var c: Color = effect.color
@@ -367,17 +422,19 @@ func _draw() -> void:
    draw_circle(preview, 8.0, Color("ffffff"))
    draw_line(preview + Vector2(-18, 0), preview + Vector2(18, 0), Color("ffffff"), 3.0)
    draw_line(preview + Vector2(0, -18), preview + Vector2(0, 18), Color("ffffff"), 3.0)
-   var action_text := "THA DE TUNG SKILL" if skill_cooldown <= 0.0 else "DANG HOI CHIEU"
-   draw_string(ThemeDB.fallback_font, Vector2(450, 145), action_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color.WHITE)
   elif aim_dir.length() > 0.2:
-   draw_line(hero, hero + aim_dir.normalized() * 265.0, Color("ffe08a"), 5.0)
+   draw_line(hero, hero + aim_dir.normalized() * weapon_range, Color("ffe08a"), 5.0)
+ for number in floating_numbers:
+  draw_string(ThemeDB.fallback_font, number.pos, str(number.value), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fff3a3"))
+ draw_set_transform(Vector2.ZERO)
+ if action_finger != -1 and action_name == "skill" and started and not level_pending and not game_over:
+  var action_text := "THA DE TUNG SKILL" if skill_cooldown <= 0.0 else "DANG HOI CHIEU"
+  draw_string(ThemeDB.fallback_font, Vector2(450, 145), action_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color.WHITE)
  _button(ATTACK_POS, 65.0, "DANH", Color("ffad62"), attack_cooldown)
  _button(SKILL_POS, 52.0, "SKILL", Color("c692ff"), skill_cooldown)
  var font := ThemeDB.fallback_font
  draw_string(font, Vector2(45, 38), "HP %d/%d    CAP %d    XP %d/%d    HA %d" % [int(hp), int(max_hp), level, xp, Rules.xp_needed(level), kills], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
- draw_string(font, Vector2(45, 66), "TOC DO %d | DANH %d | SKILL %d" % [int(round(speed)), int(round(Rules.scaled_damage(18.0, bonus))), int(round(Rules.scaled_damage(40.0, bonus)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("8ef0d4"))
- for number in floating_numbers:
-  draw_string(font, number.pos, str(number.value), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fff3a3"))
+ draw_string(font, Vector2(45, 66), "KIEM DON F+ | TOC %d | DANH %d | SKILL %d" % [int(round(speed)), int(round(Rules.scaled_damage(weapon_damage, bonus))), int(round(Rules.scaled_damage(40.0, bonus)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("8ef0d4"))
  if notice_time > 0.0:
   draw_string(font, Vector2(375, 105), notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("fff1a4"))
  draw_string(font, Vector2(40, 705), "WASD / phim mui ten | SPACE: danh | Q: skill | 1-3: chon the", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("a5b7c4"))
@@ -395,7 +452,7 @@ func _draw() -> void:
   draw_string(font, Vector2(420, 380), "CHAM MAN HINH HOAC BAM R DE CHOI LAI", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffd38b"))
  if not started:
   draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.07, 0.13, 0.88))
-  draw_string(font, Vector2(370, 235), "ROGUELIKE: BAN THU", HORIZONTAL_ALIGNMENT_LEFT, -1, 48, Color("a6f5d9"))
+  draw_string(font, Vector2(370, 235), "AGEEMIS", HORIZONTAL_ALIGNMENT_LEFT, -1, 48, Color("a6f5d9"))
   draw_string(font, Vector2(300, 310), "DI CHUYEN, DANH QUAI VA CHON THE NANG CAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
   draw_rect(Rect2(435, 385, 410, 82), Color("416e84"))
   draw_rect(Rect2(435, 385, 410, 82), Color("a6f5d9"), false, 3.0)
