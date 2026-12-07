@@ -23,7 +23,10 @@
   ]
  },
  "added": {},
- "swaps": {},
+ "swaps": {
+  "legs@step_a": "legs_step_a.txt",
+  "legs@step_b": "legs_step_b.txt"
+ },
  "variants": {
   "down": {
    "file": "hero_down.txt",

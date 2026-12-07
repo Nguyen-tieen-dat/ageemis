@@ -20,11 +20,14 @@
   },
   "new_cells": {
     "occluded": {},
-    "swaps": {},
+    "swaps": {
+      "legs@step_a": 72,
+      "legs@step_b": 56
+    },
     "variants": {
       "down": 1113
     },
-    "total": 1113
+    "total": 1241
   },
   "generation": {
     "image_generation_calls": 1,

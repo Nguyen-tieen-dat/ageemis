@@ -21,10 +21,28 @@ var settings := {
  "target_fps": 60,
 }
 var _weapons_cache := []
+var _music: AudioStreamPlayer
 
 func _ready() -> void:
  load_settings()
  apply_settings()
+ _music = AudioStreamPlayer.new()
+ _music.bus = "Music"
+ add_child(_music)
+ play_music("menu")
+
+func play_music(track: String) -> void:
+ if _music == null:
+  return
+ if _music.playing and _music.get_meta("track", "") == track:
+  return
+ var stream: AudioStream = load("res://audio/music_%s.ogg" % track)
+ if stream == null:
+  return
+ stream.loop = true
+ _music.stream = stream
+ _music.set_meta("track", track)
+ _music.play()
 
 func weapon_list() -> Array:
  if _weapons_cache.is_empty():

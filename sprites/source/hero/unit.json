@@ -16,7 +16,8 @@
     "idle": "humanoid_idle",
     "attack": "sword_slash",
     "hit": "humanoid_hit",
-    "down": "humanoid_down"
+    "down": "humanoid_down",
+    "walk": "humanoid_walk"
   },
   "overrides": {
     "attack": {

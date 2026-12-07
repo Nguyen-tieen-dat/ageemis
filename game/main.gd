@@ -86,9 +86,7 @@ func _ready() -> void:
   var key := InputEventKey.new()
   key.physical_keycode = pair[1]
   InputMap.action_add_event(pair[0], key)
- for name in ["attack", "skill", "hit", "pickup", "level", "select", "hurt", "death"]:
-  sounds[name] = load("res://audio/" + name + ".wav")
- for name in ["enemy_spawn", "enemy_die", "step", "no_target", "skill_ready"]:
+ for name in ["attack", "death", "enemy_die", "enemy_spawn", "hit", "hurt", "level", "no_target", "pickup", "select", "skill", "skill_ready", "step"]:
   sounds[name] = load("res://audio/" + name + ".ogg")
  for i in range(6):
   var player := AudioStreamPlayer.new()
@@ -112,6 +110,7 @@ func _ready() -> void:
  hud.game = self
  started = true
  _set_joystick_active(true)
+ RunConfig.play_music("battle")
  queue_redraw()
 
 func _set_joystick_active(active: bool) -> void:

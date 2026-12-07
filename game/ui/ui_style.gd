@@ -25,13 +25,14 @@ func _ready() -> void:
  ui_player = AudioStreamPlayer.new()
  ui_player.bus = "UI"
  add_child(ui_player)
+ RunConfig.play_music("menu")
  queue_redraw()
 
 func font() -> Font:
  return ThemeDB.fallback_font
 
 func play_ui(sound_name := "select") -> void:
- var stream: AudioStream = load("res://audio/" + sound_name + ".wav")
+ var stream: AudioStream = load("res://audio/" + sound_name + ".ogg")
  if stream != null and ui_player != null:
   ui_player.stream = stream
   ui_player.play()

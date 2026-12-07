@@ -66,6 +66,7 @@
   "height_tolerance": 2,
   "action_order": [
     "idle",
+    "walk",
     "blink",
     "attack",
     "hit",
@@ -78,7 +79,8 @@
     "attack": 6,
     "hit": 2,
     "guard": 2,
-    "down": 1
+    "down": 1,
+    "walk": 4
   },
   "required_actions": {
     "humanoid": [
@@ -1405,6 +1407,118 @@
       "frames": [
         {
           "replace": "down"
+        }
+      ]
+    },
+    "humanoid_walk": {
+      "action": "walk",
+      "rig": "humanoid",
+      "frame_ms": 110,
+      "frames": [
+        {
+          "swap": {
+            "legs": "step_a"
+          },
+          "offsets": {
+            "front_arm": [
+              0,
+              2
+            ],
+            "back_arm": [
+              0,
+              -2
+            ]
+          }
+        },
+        {
+          "offsets": {
+            "torso": [
+              0,
+              -1
+            ]
+          }
+        },
+        {
+          "swap": {
+            "legs": "step_b"
+          },
+          "offsets": {
+            "front_arm": [
+              0,
+              -2
+            ],
+            "back_arm": [
+              0,
+              2
+            ]
+          }
+        },
+        {
+          "offsets": {
+            "torso": [
+              0,
+              -1
+            ]
+          }
+        }
+      ]
+    },
+    "beast_walk": {
+      "action": "walk",
+      "rig": "beast",
+      "frame_ms": 100,
+      "frames": [
+        {
+          "offsets": {
+            "front_legs": [
+              0,
+              -2
+            ],
+            "tail": [
+              1,
+              0
+            ]
+          }
+        },
+        {
+          "offsets": {
+            "torso": [
+              0,
+              -1
+            ],
+            "front_legs": [
+              0,
+              0
+            ]
+          }
+        },
+        {
+          "offsets": {
+            "front_legs": [
+              0,
+              -1
+            ],
+            "tail": [
+              -1,
+              0
+            ],
+            "torso": [
+              0,
+              1
+            ]
+          }
+        },
+        {
+          "offsets": {
+            "torso": [
+              0,
+              -1
+            ],
+            "front_legs": [
+              0,
+              0
+            ]
+          }
         }
       ]
     }
