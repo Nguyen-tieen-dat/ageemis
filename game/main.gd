@@ -3,10 +3,11 @@ extends Node2D
 const Rules = preload("res://combat_rules.gd")
 const Upgrades = preload("res://upgrade_catalog.gd")
 const World = preload("res://world_generator.gd")
-const ATTACK_POS := Vector2(1140, 585)
-const SKILL_POS := Vector2(1000, 535)
+const ZOOM := 1.45
+const ATTACK_POS := Vector2(1150, 590)
+const SKILL_POS := Vector2(975, 625)
 const JOY_POS := Vector2(155, 555)
-const CARD_RECTS := [Rect2(140, 270, 300, 190), Rect2(490, 270, 300, 190), Rect2(840, 270, 300, 190)]
+const CARD_RECTS := [Rect2(200, 220, 280, 280), Rect2(500, 220, 280, 280), Rect2(800, 220, 280, 280)]
 @onready var joystick = $VirtualJoystick
 var offered_cards: Array = []
 var attack_interval := 1.0 / 1.42
@@ -28,6 +29,7 @@ var finish_win := false
 var enemy_rig_scene: PackedScene
 var world_root: Node2D
 var hero_rig: Node2D
+var hud: Node2D
 var dying_rigs: Array = []
 var levelup_celebrate := 0.0
 
@@ -97,9 +99,18 @@ func _ready() -> void:
  texture_filter = TEXTURE_FILTER_NEAREST
  enemy_rig_scene = load("res://rigs/enemy_rig.tscn")
  world_root = Node2D.new()
+ world_root.scale = Vector2(ZOOM, ZOOM)
  add_child(world_root)
  hero_rig = load("res://rigs/hero_rig.tscn").instantiate()
  world_root.add_child(hero_rig)
+ var hud_layer := CanvasLayer.new()
+ hud_layer.layer = 10
+ add_child(hud_layer)
+ hud = load("res://ui/game_hud.gd").new()
+ hud_layer.add_child(hud)
+ hud.game = self
+ started = true
+ _set_joystick_active(true)
  queue_redraw()
 
 func _set_joystick_active(active: bool) -> void:
@@ -178,7 +189,7 @@ func _process(delta: float) -> void:
   facing = direction.normalized()
   walk_phase += delta * 10.0
  hero += direction * speed * delta
- world_root.position = Vector2(640, 360) - hero
+ world_root.position = Vector2(640, 360) - hero * ZOOM
  hero_rig.position = hero + Vector2(0, -4)
  hero_rig.scale = Vector2(-0.31 if facing.x < -0.1 else 0.31, 0.31)
  hero_rig.set_moving(direction.length() > 0.15)
@@ -262,10 +273,10 @@ func _spawn_enemy() -> void:
  var side := randi() % 4
  var offset := Vector2.ZERO
  match side:
-  0: offset = Vector2(randf_range(-720.0, 720.0), -455.0)
-  1: offset = Vector2(randf_range(-720.0, 720.0), 455.0)
-  2: offset = Vector2(-740.0, randf_range(-440.0, 440.0))
-  _: offset = Vector2(740.0, randf_range(-440.0, 440.0))
+  0: offset = Vector2(randf_range(-440.0, 440.0), -310.0)
+  1: offset = Vector2(randf_range(-440.0, 440.0), 310.0)
+  2: offset = Vector2(-470.0, randf_range(-290.0, 290.0))
+  _: offset = Vector2(470.0, randf_range(-290.0, 290.0))
  var pos := hero + offset
  enemies.append({"pos": pos, "hp": 35.0, "speed": randf_range(43.0, 68.0), "touch_cd": 0.0, "knock_time": 0.0, "knock_velocity": Vector2.ZERO})
  var rig = enemy_rig_scene.instantiate()
@@ -390,20 +401,20 @@ func _choose_card(index: int) -> void:
  match offered_cards[index].id:
   "damage":
    bonus += 0.25
-   notice = "SAT THUONG +25%% | DANH: %d | SKILL: %d" % [int(round(Rules.scaled_damage(weapon_damage, bonus))), int(round(Rules.scaled_damage(40.0, bonus)))]
+   notice = "SÁT THƯƠNG +25%% | Đòn đánh: %d | Kỹ năng: %d" % [int(round(CombatRules.scaled_damage(weapon_damage, bonus))), int(round(CombatRules.scaled_damage(40.0, bonus)))]
   "speed":
    speed *= 1.15
-   notice = "TOC DO +15%% | TOC DO HIEN TAI: %d" % int(round(speed))
+   notice = "TỐC ĐỘ +15%% | Hiện tại: %d" % int(round(speed))
   "heal":
    hp = minf(max_hp, hp + 25.0)
-   notice = "HOI MAU | HP: %d/%d" % [int(hp), int(max_hp)]
+   notice = "HỒI MÁU | HP: %d/%d" % [int(hp), int(max_hp)]
   "max_hp":
    max_hp += 20.0
    hp = minf(max_hp, hp + 20.0)
-   notice = "MAU TOI DA +20 | HP: %d/%d" % [int(hp), int(max_hp)]
+   notice = "MÁU TỐI ĐA +20 | HP: %d/%d" % [int(hp), int(max_hp)]
   "attack_rate":
    attack_interval = maxf(0.10, attack_interval * 0.85)
-   notice = "DANH NHANH HON | CHO: %.2f GIAY" % attack_interval
+   notice = "ĐÁNH NHANH HƠN | Chờ: %.2f giây" % attack_interval
  notice_time = 2.5
  level_pending = false
  _set_joystick_active(true)
@@ -412,11 +423,6 @@ func _choose_card(index: int) -> void:
 
 func _input(event: InputEvent) -> void:
  if event is InputEventKey and event.pressed and not event.echo:
-  if not started and event.keycode in [KEY_ENTER, KEY_SPACE]:
-   started = true
-   _set_joystick_active(true)
-   _sound("select")
-   return
   if level_pending and event.keycode in [KEY_1, KEY_2, KEY_3]:
    _choose_card(event.keycode - KEY_1)
   elif event.keycode == KEY_SPACE:
@@ -432,11 +438,6 @@ func _input(event: InputEvent) -> void:
   _touch_move(event.index, event.position)
 
 func _touch_down(id: int, pos: Vector2) -> void:
- if not started:
-  started = true
-  _set_joystick_active(true)
-  _sound("select")
-  return
  if level_pending:
   for i in range(3):
    if CARD_RECTS[i].has_point(pos):
@@ -488,9 +489,9 @@ func _draw_world() -> void:
     draw_rect(Rect2(center + Vector2(-4, -5), Vector2(8, 10)), Color("b2c98d"))
 
 func _draw() -> void:
- draw_rect(Rect2(0, 0, 1280, 720), Color("1c3340"))
- # Camera moves the world; the controls remain in fixed screen coordinates.
- draw_set_transform(Vector2(640, 360) - hero)
+ draw_rect(Rect2(0, 0, 1280, 720), Color("0b1220"))
+ # Camera zoom theo ZOOM; HUD nam rieng tren CanvasLayer (ui/game_hud.gd).
+ draw_set_transform(Vector2(640, 360) - hero * ZOOM, 0.0, Vector2(ZOOM, ZOOM))
  _draw_world()
  for orb in orbs:
   draw_circle(orb.pos, 6.0, Color("81f1ff"))
@@ -511,7 +512,7 @@ func _draw() -> void:
   for n in range(4):
    var ray := Vector2.RIGHT.rotated(n * PI / 2.0 + 0.4)
    draw_line(effect.pos + ray * ring_radius * 0.7, effect.pos + ray * ring_radius * 1.1, c, 2.0)
- if action_finger != -1 and started and not level_pending and finish_timer < 0.0:
+ if action_finger != -1 and not level_pending and finish_timer < 0.0:
   if action_name == "skill":
    var preview := _skill_center(aim_dir)
    draw_line(hero, preview, Color("ffe08a"), 5.0)
@@ -525,40 +526,3 @@ func _draw() -> void:
  for number in floating_numbers:
   draw_string(ThemeDB.fallback_font, number.pos, str(number.value), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fff3a3"))
  draw_set_transform(Vector2.ZERO)
- if action_finger != -1 and action_name == "skill" and started and not level_pending and finish_timer < 0.0:
-  var action_text := "THA DE TUNG SKILL" if skill_cooldown <= 0.0 else "DANG HOI CHIEU"
-  draw_string(ThemeDB.fallback_font, Vector2(450, 145), action_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 25, Color.WHITE)
- _button(ATTACK_POS, 65.0, "DANH", Color("ffad62"), attack_cooldown)
- _button(SKILL_POS, 52.0, "SKILL", Color("c692ff"), skill_cooldown)
- var font := ThemeDB.fallback_font
- draw_string(font, Vector2(45, 38), "HP %d/%d    CAP %d    XP %d/%d    HA %d" % [int(hp), int(max_hp), level, xp, Rules.xp_needed(level), kills], HORIZONTAL_ALIGNMENT_LEFT, -1, 24, Color.WHITE)
- draw_string(font, Vector2(45, 66), "%s %s | TOC %d | DANH %d | SKILL %d" % [weapon_name, weapon_rarity, int(round(speed)), int(round(Rules.scaled_damage(weapon_damage, bonus))), int(round(Rules.scaled_damage(40.0, bonus)))], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("8ef0d4"))
- draw_string(font, Vector2(760, 38), GameRules.objective_text(mode_id, mode_tier), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color("fff0a0"))
- draw_string(font, Vector2(760, 66), _objective_progress(), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color("8ef0d4"))
- if notice_time > 0.0:
-  draw_string(font, Vector2(375, 105), notice, HORIZONTAL_ALIGNMENT_LEFT, -1, 19, Color("fff1a4"))
- draw_string(font, Vector2(40, 705), "WASD / phim mui ten | SPACE: danh | Q: skill | 1-3: chon the", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color("a5b7c4"))
- if level_pending:
-  draw_rect(Rect2(0, 0, 1280, 720), Color(0.02, 0.04, 0.1, 0.82))
-  draw_string(font, Vector2(410, 210), "LEN CAP! CHON MOT THE", HORIZONTAL_ALIGNMENT_LEFT, -1, 32, Color("fff0a0"))
-  for i in range(3):
-   draw_rect(CARD_RECTS[i], Color("384d6d"))
-   draw_rect(CARD_RECTS[i], Color("a7d6d2"), false, 3.0)
-   draw_string(font, CARD_RECTS[i].position + Vector2(18, 70), offered_cards[i].title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
-   draw_string(font, CARD_RECTS[i].position + Vector2(18, 120), offered_cards[i].detail, HORIZONTAL_ALIGNMENT_LEFT, 265, 13, Color("c8e1d8"))
- if finish_timer >= 0.0:
-  var end_text := "THANG!" if finish_win else "THUA - HA %d QUAI" % kills
-  draw_string(font, Vector2(440, 90), end_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("fff0a0"))
- if not started:
-  draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.07, 0.13, 0.88))
-  draw_string(font, Vector2(370, 235), "AGEEMIS", HORIZONTAL_ALIGNMENT_LEFT, -1, 48, Color("a6f5d9"))
-  draw_string(font, Vector2(300, 310), "DI CHUYEN, DANH QUAI VA CHON THE NANG CAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color.WHITE)
-  draw_rect(Rect2(435, 385, 410, 82), Color("416e84"))
-  draw_rect(Rect2(435, 385, 410, 82), Color("a6f5d9"), false, 3.0)
-  draw_string(font, Vector2(525, 438), "CHAM DE BAT DAU", HORIZONTAL_ALIGNMENT_LEFT, -1, 26, Color.WHITE)
-
-func _button(pos: Vector2, radius: float, label: String, color: Color, cooldown: float) -> void:
- draw_circle(pos, radius, Color(0.1, 0.13, 0.2, 0.75))
- draw_arc(pos, radius, 0.0, TAU, 36, color, 4.0)
- var title := label if cooldown <= 0.0 else "%.1f" % cooldown
- draw_string(ThemeDB.fallback_font, pos + Vector2(-28, 7), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)

@@ -2,17 +2,18 @@ extends "res://ui/ui_style.gd"
 
 func _buttons() -> Array:
  return [
-  {"rect": Rect2(435, 385, 410, 82), "id": "play", "label": "CHOI"},
-  {"rect": Rect2(435, 487, 410, 82), "id": "settings", "label": "CAI DAT"},
-  {"rect": Rect2(435, 589, 410, 62), "id": "quit", "label": "THOAT"},
+  {"rect": Rect2(440, 330, 400, 84), "id": "play", "label": "CHƠI", "primary": true, "font_size": 30},
+  {"rect": Rect2(440, 436, 400, 76), "id": "settings", "label": "CÀI ĐẶT"},
+  {"rect": Rect2(440, 534, 400, 76), "id": "quit", "label": "THOÁT"},
  ]
 
 func _draw() -> void:
- draw_rect(SCREEN, BG)
- draw_string(font(), Vector2(370, 235), "AGEEMIS", HORIZONTAL_ALIGNMENT_LEFT, -1, 64, ACCENT)
- draw_string(font(), Vector2(372, 285), "ROGUELIKE SINH TON — BAN THU GIAI DOAN 1", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, MUTED)
+ draw_screen_bg()
+ draw_text(Vector2(640, 185), "AGEEMIS", 76, ACCENT, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
+ draw_text(Vector2(640, 232), "Roguelike sinh tồn — Bản thử Giai đoạn 1", 22, SUB, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
+ fill_round(Rect2(520, 258, 240, 5), ACCENT_DARK, 3.0)
  draw_buttons()
- draw_string(font(), Vector2(40, 705), "BAM CHON HOAC DUNG PHIM — ENTER: CHOI, ESC: THOAT", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED)
+ draw_text(Vector2(640, 668), "Chạm để chơi • Enter: chơi • Esc: thoát", 16, SUB, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
 
 func _press(id: String) -> void:
  play_ui("select")
@@ -25,7 +26,7 @@ func _press(id: String) -> void:
    get_tree().quit()
 
 func _input(event: InputEvent) -> void:
- super._input(event)
+ super(event)
  if event is InputEventKey and event.pressed and not event.echo:
   if event.keycode in [KEY_ENTER, KEY_SPACE]:
    _press("play")

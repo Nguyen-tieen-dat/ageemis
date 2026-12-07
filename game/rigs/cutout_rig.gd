@@ -9,6 +9,9 @@ extends Node2D
 var player: AnimationPlayer
 var _moving := false
 var _oneshot := ""
+var _skeleton: Skeleton2D
+var _bones := {}
+var _bone_bases := {}
 
 func parts_dir() -> String:
  return ""
@@ -28,6 +31,7 @@ func animations() -> Dictionary:
 func _ready() -> void:
  var skeleton := Skeleton2D.new()
  skeleton.name = "Skeleton2D"
+ _skeleton = skeleton
  var bones := {}
  for bone_name in bone_tree():
   var info: Dictionary = bone_tree()[bone_name]
@@ -42,6 +46,9 @@ func _ready() -> void:
   else:
    bones[info.parent].add_child(bone)
   bones[bone_name] = bone
+ _bones = bones
+ for bone_name in bones:
+  _bone_bases[bone_name] = bones[bone_name].position
  for part_name in draw_order():
   var info: Dictionary = rig_parts()[part_name]
   var sprite := Sprite2D.new()
@@ -72,14 +79,26 @@ func set_moving(moving: bool) -> void:
 func play_once(anim_name: String) -> void:
  if not player.has_animation(anim_name):
   return
+ _reset_pose()
  _oneshot = anim_name
  player.play(anim_name)
+
+# Ve lai pose goc truoc khi doi animation — neu khong, cac track chi co o
+# animation cu (vi du goc xoay khi chet, modulate mo) se con loi sang animation moi.
+func _reset_pose() -> void:
+ for bone_name in _bones:
+  _bones[bone_name].position = _bone_bases[bone_name]
+  _bones[bone_name].rotation = 0.0
+  _bones[bone_name].scale = Vector2.ONE
+ if _skeleton != null:
+  _skeleton.modulate = Color.WHITE
 
 func _refresh() -> void:
  if _oneshot != "":
   return
  var target := "walk" if _moving else "idle"
  if player.current_animation != target or not player.is_playing():
+  _reset_pose()
   player.play(target)
 
 func _on_animation_finished(anim_name: StringName) -> void:

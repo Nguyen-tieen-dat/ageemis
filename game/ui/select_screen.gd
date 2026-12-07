@@ -1,14 +1,13 @@
 extends "res://ui/ui_style.gd"
 
 const WEAPON_ROWS := 8
-const ROW_RECTS := []
 
 var picker_open := false
 var picker_page := 0
 var picker_selected := ""
 
 func _ready() -> void:
- super._ready()
+ super()
  picker_selected = RunConfig.weapon_id
 
 func _weapon_count() -> int:
@@ -23,22 +22,21 @@ func _buttons() -> Array:
  return _main_buttons()
 
 func _main_buttons() -> Array:
- var buttons: Array = [
-  {"rect": Rect2(200, 388, 56, 56), "id": "mode_prev", "label": "<"},
-  {"rect": Rect2(640, 388, 56, 56), "id": "mode_next", "label": ">"},
-  {"rect": Rect2(200, 468, 56, 56), "id": "tier_prev", "label": "<"},
-  {"rect": Rect2(640, 468, 56, 56), "id": "tier_next", "label": ">"},
-  {"rect": Rect2(880, 208, 220, 56), "id": "weapon_pick", "label": "CHON"},
-  {"rect": Rect2(330, 570, 340, 80), "id": "start", "label": "BAT DAU"},
-  {"rect": Rect2(700, 570, 220, 80), "id": "back", "label": "QUAY LAI"},
+ return [
+  {"rect": Rect2(320, 388, 58, 56), "id": "mode_prev", "label": "<", "font_size": 26},
+  {"rect": Rect2(902, 388, 58, 56), "id": "mode_next", "label": ">", "font_size": 26},
+  {"rect": Rect2(320, 472, 58, 56), "id": "tier_prev", "label": "<", "font_size": 26},
+  {"rect": Rect2(902, 472, 58, 56), "id": "tier_next", "label": ">", "font_size": 26},
+  {"rect": Rect2(886, 206, 174, 52), "id": "weapon_pick", "label": "CHỌN"},
+  {"rect": Rect2(360, 576, 320, 80), "id": "start", "label": "BẮT ĐẦU", "primary": true, "font_size": 28},
+  {"rect": Rect2(710, 576, 210, 80), "id": "back", "label": "QUAY LẠI"},
  ]
- return buttons
 
 func _picker_buttons() -> Array:
  var buttons: Array = [
-  {"rect": Rect2(300, 620, 120, 56), "id": "page_prev", "label": "<"},
-  {"rect": Rect2(440, 620, 220, 56), "id": "picker_close", "label": "DONG"},
-  {"rect": Rect2(680, 620, 120, 56), "id": "page_next", "label": ">"},
+  {"rect": Rect2(300, 618, 120, 58), "id": "page_prev", "label": "<", "font_size": 26},
+  {"rect": Rect2(440, 618, 220, 58), "id": "picker_close", "label": "ĐÓNG"},
+  {"rect": Rect2(680, 618, 120, 58), "id": "page_next", "label": ">", "font_size": 26},
  ]
  for i in range(WEAPON_ROWS):
   var index := picker_page * WEAPON_ROWS + i
@@ -47,50 +45,51 @@ func _picker_buttons() -> Array:
  return buttons
 
 func _draw() -> void:
- draw_rect(SCREEN, BG)
- draw_string(font(), Vector2(120, 80), "CHUAN BI TRAN", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, ACCENT)
- draw_string(font(), Vector2(120, 148), "NHAN VAT: KIEM SI KHOI DAU (MAC DINH)", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, TEXT)
- draw_string(font(), Vector2(560, 148), "NHAN VAT/SKIN KHAC: CHUA MO — CHO THIET KE", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, MUTED)
+ draw_screen_bg()
+ draw_text(Vector2(120, 84), "CHUẨN BỊ TRẬN", 40, ACCENT)
+ draw_panel(Rect2(120, 128, 940, 62), PANEL, BORDER, 14.0)
+ draw_text(Vector2(148, 166), "Nhân vật: Kiếm sĩ khởi đầu (mặc định)", 21, TEXT)
+ draw_text(Vector2(700, 166), "Nhân vật / skin khác: chưa mở", 15, SUB)
  var weapon := RunConfig.current_weapon()
- draw_string(font(), Vector2(120, 236), "VU KHI: %s | %s" % [String(weapon.get("name", "?")).to_upper(), weapon.get("rarity_display", "?")], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, TEXT)
- draw_string(font(), Vector2(120, 272), "SAT %.1f | TOC %.2f HIT/GIAY | TAM %d | DAY %d | BEN %d" % [
-  float(weapon.get("damage", 0.0)),
-  float(weapon.get("attacks_per_second", 0.0)),
-  int(weapon.get("range_px", 0)),
-  int(weapon.get("knockback_px", 0)),
-  int(weapon.get("durability_max", 0)),
- ], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, SUB)
- draw_string(font(), Vector2(120, 300), _passive_line(weapon), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, SUB)
- draw_string(font(), Vector2(120, 328), _active_line(weapon), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, SUB)
- draw_string(font(), Vector2(120, 380), "MAP: THANH PHO DO NAT", HORIZONTAL_ALIGNMENT_LEFT, -1, 22, TEXT)
- draw_string(font(), Vector2(560, 380), "MAP KHAC: CHUA MO — CHO THIET KE", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, MUTED)
- draw_string(font(), Vector2(120, 424), "CHE DO: %s" % GameRules.MODE_TITLES[RunConfig.mode_id], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, TEXT)
- draw_string(font(), Vector2(280, 460), GameRules.MODE_DESCRIPTIONS[RunConfig.mode_id], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, MUTED)
- draw_string(font(), Vector2(120, 504), "MUC TIEU: %s" % _tier_label(), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, TEXT)
- draw_string(font(), Vector2(280, 540), "MOC TIEU DA DUYET 07/12/2026 — BAO VE: MUC TIEU 1000 HP", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, SUB)
+ draw_panel(Rect2(120, 202, 750, 62), PANEL, BORDER, 14.0)
+ draw_text(Vector2(148, 240), "Vũ khí: %s | %s" % [String(weapon.get("name", "?")), weapon.get("rarity_display", "?")], 21, TEXT)
+ draw_text(Vector2(120, 296), "Sát thương %.1f • Tốc độ %.2f hit/giây • Tầm %d • Đẩy lùi %d • Bền %d" % [
+  float(weapon.get("damage", 0.0)), float(weapon.get("attacks_per_second", 0.0)),
+  int(weapon.get("range_px", 0)), int(weapon.get("knockback_px", 0)), int(weapon.get("durability_max", 0)),
+ ], 16, SUB)
+ draw_text(Vector2(120, 322), _passive_line(weapon), 16, SUB)
+ draw_text(Vector2(120, 348), _active_line(weapon), 16, SUB)
+ draw_panel(Rect2(120, 384, 940, 62), PANEL, BORDER, 14.0)
+ draw_text(Vector2(148, 422), "Bản đồ: Thành phố đổ nát", 21, TEXT)
+ draw_text(Vector2(700, 422), "Bản đồ khác: chưa mở", 15, SUB)
+ draw_panel(Rect2(120, 462, 940, 62), PANEL, BORDER, 14.0)
+ draw_text(Vector2(148, 500), "Chế độ: %s" % GameRules.MODE_TITLES[RunConfig.mode_id], 21, TEXT)
+ draw_text(Vector2(420, 500), GameRules.MODE_DESCRIPTIONS[RunConfig.mode_id], 15, SUB)
+ draw_panel(Rect2(120, 536, 940, 30), Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0.0, 0.0)
+ draw_text(Vector2(390, 513), "Mục tiêu: %s" % _tier_label(), 19, ACCENT)
  draw_buttons()
- draw_string(font(), Vector2(40, 705), "ENTER: BAT DAU | ESC: QUAY LAI", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED)
+ draw_text(Vector2(120, 690), "Mục tiêu đã duyệt 07/12/2026 • Bảo vệ: mục tiêu 1000 HP", 15, SUB)
  if picker_open:
   _draw_picker()
 
 func _passive_line(weapon: Dictionary) -> String:
  var passive := String(weapon.get("passive_id", ""))
  if passive == "P01":
-  return "BI DONG P01: MOI HIT THU 4 +30% SAT THUONG"
- return "BI DONG %s: CHUA THIET KE HIEU UNG" % passive
+  return "Bị động P01: mỗi hit thứ 4 +30% sát thương"
+ return "Bị động %s: chưa thiết kế hiệu ứng" % passive
 
 func _active_line(weapon: Dictionary) -> String:
- return "CHU DONG %s: CHUA THIET KE HIEU UNG (SKILL RIENG CHO TUNG VU KHI)" % String(weapon.get("active_id", ""))
+ return "Chủ động %s: chưa thiết kế hiệu ứng (kỹ năng riêng từng vũ khí)" % String(weapon.get("active_id", ""))
 
 func _tier_label() -> String:
  var goal := RunConfig.goal_value()
  if GameRules.is_kill_goal(RunConfig.mode_id):
-  return "%d QUAI" % int(goal)
+  return "%d quái" % int(goal)
  return GameRules.clock_text(goal)
 
 func _draw_picker() -> void:
- draw_rect(SCREEN, Color(0.02, 0.04, 0.1, 0.92))
- draw_string(font(), Vector2(140, 78), "CHON VU KHI — TRANG %d/%d" % [picker_page + 1, _page_count()], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, ACCENT)
+ draw_rect(SCREEN, Color(0.03, 0.05, 0.1, 0.92))
+ draw_text(Vector2(140, 82), "CHỌN VŨ KHÍ — Trang %d/%d" % [picker_page + 1, _page_count()], 30, ACCENT)
  var list := RunConfig.weapon_list()
  for i in range(WEAPON_ROWS):
   var index := picker_page * WEAPON_ROWS + i
@@ -99,16 +98,11 @@ func _draw_picker() -> void:
   var weapon: Dictionary = list[index]
   var rect := Rect2(140, 108 + i * 62, 1000, 54)
   var chosen: bool = String(weapon.get("id", "")) == picker_selected
-  draw_rect(rect, PANEL if chosen else PANEL_DARK)
-  draw_rect(rect, ACCENT if chosen else MUTED, false, 3.0 if chosen else 2.0)
-  draw_string(font(), rect.position + Vector2(16, 34), "%s | %s | %s | SAT %.1f | TOC %.2f | TAM %d" % [
-   weapon.get("id", "?"),
-   weapon.get("name", "?"),
-   weapon.get("rarity_display", "?"),
-   float(weapon.get("damage", 0.0)),
-   float(weapon.get("attacks_per_second", 0.0)),
-   int(weapon.get("range_px", 0)),
-  ], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, TEXT)
+  draw_panel(rect, PANEL_LIGHT if chosen else PANEL, ACCENT if chosen else BORDER, 12.0, 3.0 if chosen else 2.0)
+  draw_text(rect.position + Vector2(16, 36), "%s | %s | %s | Sát %.1f | Tốc %.2f | Tầm %d" % [
+   weapon.get("id", "?"), weapon.get("name", "?"), weapon.get("rarity_display", "?"),
+   float(weapon.get("damage", 0.0)), float(weapon.get("attacks_per_second", 0.0)), int(weapon.get("range_px", 0)),
+  ], 18, TEXT)
 
 func _press(id: String) -> void:
  if picker_open:
@@ -155,7 +149,7 @@ func _press(id: String) -> void:
  queue_redraw()
 
 func _input(event: InputEvent) -> void:
- super._input(event)
+ super(event)
  if event is InputEventKey and event.pressed and not event.echo:
   if event.keycode == KEY_ESCAPE:
    if picker_open:

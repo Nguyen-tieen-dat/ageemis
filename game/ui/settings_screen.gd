@@ -1,24 +1,24 @@
 extends "res://ui/ui_style.gd"
 
 const ROWS := [
- {"id": "sfx_volume", "label": "AM LUONG SFX", "type": "volume", "note": ""},
- {"id": "ui_volume", "label": "AM LUONG GIAO DIEN", "type": "volume", "note": ""},
- {"id": "music_volume", "label": "AM LUONG NHAC", "type": "volume", "note": "NHAC CHUA CO — LUU TRUOC CHO SAU"},
- {"id": "vibration", "label": "RUNG", "type": "toggle", "note": "TAT RUNG KHI KHONG MUON"},
- {"id": "target_fps", "label": "KHUNG HINH / GIAY", "type": "fps", "note": "CHON 30 HOAC 60 FPS"},
+ {"id": "sfx_volume", "label": "Âm lượng SFX", "type": "volume", "note": "Hiệu ứng chiến đấu"},
+ {"id": "ui_volume", "label": "Âm lượng giao diện", "type": "volume", "note": "Tiếng bấm nút"},
+ {"id": "music_volume", "label": "Âm lượng nhạc", "type": "volume", "note": "Nhạc chưa có — lưu trước cho sau"},
+ {"id": "vibration", "label": "Rung", "type": "toggle", "note": "Tắt rung khi không muốn"},
+ {"id": "target_fps", "label": "Khung hình / giây", "type": "fps", "note": "Chọn 30 hoặc 60 FPS"},
 ]
 
 func _buttons() -> Array:
  var buttons: Array = []
  for i in range(ROWS.size()):
   var row: Dictionary = ROWS[i]
-  var y := 170.0 + i * 82.0
+  var y := 158.0 + i * 88.0
   if row.type == "volume":
-   buttons.append({"rect": Rect2(560, y, 56, 52), "id": "%s:down" % row.id, "label": "-"})
-   buttons.append({"rect": Rect2(780, y, 56, 52), "id": "%s:up" % row.id, "label": "+"})
+   buttons.append({"rect": Rect2(760, y, 58, 54), "id": "%s:down" % row.id, "label": "−", "font_size": 28})
+   buttons.append({"rect": Rect2(986, y, 58, 54), "id": "%s:up" % row.id, "label": "+", "font_size": 28})
   else:
-   buttons.append({"rect": Rect2(560, y, 276, 52), "id": "%s:toggle" % row.id, "label": _row_value(row)})
- buttons.append({"rect": Rect2(460, 600, 360, 70), "id": "back", "label": "QUAY LAI"})
+   buttons.append({"rect": Rect2(760, y, 284, 54), "id": "%s:toggle" % row.id, "label": _row_value(row)})
+ buttons.append({"rect": Rect2(460, 620, 360, 72), "id": "back", "label": "QUAY LẠI", "primary": true})
  return buttons
 
 func _row_value(row: Dictionary) -> String:
@@ -26,23 +26,24 @@ func _row_value(row: Dictionary) -> String:
   "volume":
    return "%d%%" % int(RunConfig.settings.get(row.id, 0))
   "toggle":
-   return "BAT" if RunConfig.vibration_enabled() else "TAT"
+   return "BẬT" if RunConfig.vibration_enabled() else "TẮT"
   _:
    return "%d FPS" % int(RunConfig.settings.get("target_fps", 60))
 
 func _draw() -> void:
- draw_rect(SCREEN, BG)
- draw_string(font(), Vector2(120, 90), "CAI DAT", HORIZONTAL_ALIGNMENT_LEFT, -1, 36, ACCENT)
+ draw_screen_bg()
+ draw_text(Vector2(120, 96), "CÀI ĐẶT", 40, ACCENT)
  for i in range(ROWS.size()):
   var row: Dictionary = ROWS[i]
-  var y := 170.0 + i * 82.0
-  draw_string(font(), Vector2(120, y + 34), String(row.label), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, TEXT)
-  if String(row.note) != "":
-   draw_string(font(), Vector2(120, y + 58), String(row.note), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, MUTED)
+  var y := 158.0 + i * 88.0
+  draw_panel(Rect2(120, y, 700, 62), PANEL, BORDER, 14.0)
+  draw_text(Vector2(148, y + 30), String(row.label), 21, TEXT)
+  draw_text(Vector2(148, y + 52), String(row.note), 14, SUB)
   if row.type == "volume":
-   draw_string(font(), Vector2(650, y + 34), _row_value(row), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, WARN)
+   draw_panel(Rect2(836, y, 132, 54), PANEL_LIGHT, BORDER, 12.0)
+   draw_text(Vector2(836, y + 36), _row_value(row), 22, ACCENT, HORIZONTAL_ALIGNMENT_CENTER, 132.0)
  draw_buttons()
- draw_string(font(), Vector2(40, 705), "CAI DAT TU LUU — AM LUONG NHAC DUOC LUU TRUOC KHI CO NHAC", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED)
+ draw_text(Vector2(640, 695), "Cài đặt tự lưu trên máy bạn", 15, SUB, HORIZONTAL_ALIGNMENT_CENTER, 900.0)
 
 func _press(id: String) -> void:
  if id == "back":
@@ -66,3 +67,8 @@ func _press(id: String) -> void:
  RunConfig.save_settings()
  play_ui("select")
  queue_redraw()
+
+func _input(event: InputEvent) -> void:
+ super(event)
+ if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_ESCAPE:
+  _press("back")
