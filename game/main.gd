@@ -100,7 +100,7 @@ func _ready() -> void:
  add_child(world_root)
  hero_rig = FramePlayer.new()
  hero_rig.load_motion("res://sprites/frames/hero/hero")
- hero_rig.base_scale = Vector2(0.85, 0.85)
+ hero_rig.base_scale = Vector2(0.42, 0.42)
  world_root.add_child(hero_rig)
  var hud_layer := CanvasLayer.new()
  hud_layer.layer = 10
@@ -281,7 +281,7 @@ func _spawn_enemy() -> void:
  enemies.append({"pos": pos, "hp": 35.0, "speed": randf_range(43.0, 68.0), "touch_cd": 0.0, "knock_time": 0.0, "knock_velocity": Vector2.ZERO})
  var rig = FramePlayer.new()
  rig.load_motion("res://sprites/frames/enemy_imp/enemy_imp")
- rig.base_scale = Vector2(0.85, 0.85)
+ rig.base_scale = Vector2(0.42, 0.42)
  world_root.add_child(rig)
  rig.position = pos + Vector2(0, 10)
  rig.play_spawn()
