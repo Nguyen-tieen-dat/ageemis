@@ -25,10 +25,10 @@ var target_hp := 0.0
 var target_max_hp := 0.0
 var finish_timer := -1.0
 var finish_win := false
-var hero_texture: Texture2D
 var enemy_texture: Texture2D
-var hero_texture_flip: Texture2D
 var enemy_texture_flip: Texture2D
+var world_root: Node2D
+var hero_rig: Node2D
 
 var hero := Vector2.ZERO
 var facing := Vector2.RIGHT
@@ -93,11 +93,13 @@ func _ready() -> void:
   add_child(player)
   sound_players.append(player)
  _effect(hero, Color("61dfbc"), 34.0)
- hero_texture = load("res://sprites/hero.png")
  enemy_texture = load("res://sprites/enemy.png")
- hero_texture_flip = _flipped(hero_texture)
  enemy_texture_flip = _flipped(enemy_texture)
  texture_filter = TEXTURE_FILTER_NEAREST
+ world_root = Node2D.new()
+ add_child(world_root)
+ hero_rig = load("res://rigs/hero_rig.tscn").instantiate()
+ world_root.add_child(hero_rig)
  queue_redraw()
 
 func _set_joystick_active(active: bool) -> void:
@@ -127,6 +129,7 @@ func _effect(pos: Vector2, color: Color, radius: float) -> void:
  effects.append({"pos": pos, "color": color, "radius": radius, "time": 0.30, "total": 0.30})
 
 func _process(delta: float) -> void:
+ hero_rig.visible = started and not level_pending and finish_timer < 0.0
  if not started or level_pending or finish_timer >= 0.0:
   if finish_timer >= 0.0:
    finish_timer -= delta
@@ -166,6 +169,10 @@ func _process(delta: float) -> void:
   facing = direction.normalized()
   walk_phase += delta * 10.0
  hero += direction * speed * delta
+ world_root.position = Vector2(640, 360) - hero
+ hero_rig.position = hero + Vector2(0, -4)
+ hero_rig.scale = Vector2(-0.31 if facing.x < -0.1 else 0.31, 0.31)
+ hero_rig.set_moving(direction.length() > 0.15)
  for i in range(enemies.size() - 1, -1, -1):
   if hero.distance_squared_to(enemies[i].pos) > 1800.0 * 1800.0:
    enemies.remove_at(i)
@@ -269,6 +276,7 @@ func _attack(aim: Vector2) -> void:
   return
  attack_cooldown = attack_interval
  attack_anim = 0.25
+ hero_rig.trigger_attack()
  _sound("attack")
  var target: Vector2 = enemies[index].pos
  var strike_direction := (target - hero).normalized()
@@ -474,9 +482,7 @@ func _draw() -> void:
   var wobble := sin(world_time * 6.0 + e.pos.x * 0.01) * 2.0
   var squash := 0.82 if e.knock_time > 0.0 else 1.0
   _draw_actor(enemy_texture, enemy_texture_flip, e.pos + Vector2(0, wobble - 4.0), Vector2(54, 54), e.pos.x > hero.x, squash, Color("ee795a"))
- var bob := sin(walk_phase) * 2.5 + sin(world_time * 2.0) * 1.0
- var lunge := facing * 7.0 * clampf(attack_anim / 0.25, 0.0, 1.0)
- _draw_actor(hero_texture, hero_texture_flip, hero + Vector2(0, bob - 4.0) + lunge, Vector2(62, 62), facing.x < -0.1, 1.0, Color("67e2bc"))
+ draw_circle(hero + Vector2(0, 12), 15.0, Color(0, 0, 0, 0.3))
  if attack_anim > 0.0:
   draw_line(hero, hero + facing * 35.0 + Vector2(0, -8), Color("ffe08a"), 6.0)
  for effect in effects:
