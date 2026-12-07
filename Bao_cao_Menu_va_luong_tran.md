@@ -19,9 +19,7 @@
 
 ## Điểm cần bạn xác nhận/chốt
 
-1. **Luật thắng/thua chế độ bảo vệ** ở trên đã ổn chưa, hay đổi (ví dụ mục tiêu có máu khác, quái chỉ đánh mục tiêu, cho phép sửa mục tiêu...).
-2. **Mốc thử** từng chế độ (số phút/số quái) — giữ nguyên hay đổi con số khác.
-3. Có muốn tích hợp luôn addon của Godot-Game-Template (scene loader, music controller) ở bước tới, hay tiếp tục tự viết theo style hiện tại.
+**Đã chốt 07/12/2026:** (1) luật bảo vệ duyệt, mục tiêu tăng còn **1000 HP**; (2) mốc thời gian **5/10/15/30 phút**, số quái giữ 300/600/1000; (3) duyệt — giữ cách tham khảo template. Chi tiết số liệu cập nhật trong `game/game_rules.gd`.
 
 ## Bước tiếp theo gợi ý (chưa làm)
 

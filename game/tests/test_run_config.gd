@@ -31,7 +31,10 @@ func test_mode_and_tier_clamped() -> void:
  assert_eq(config.mode_id, "kill")
  assert_eq(config.mode_tier, 2)
  config.set_mode("protect")
- assert_eq(config.mode_tier, 1)
+ config.set_mode_tier(99)
+ assert_eq(config.mode_tier, 3)
+ config.set_mode("kill")
+ assert_eq(config.mode_tier, 2)
  config.free()
 
 func test_record_result() -> void:

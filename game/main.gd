@@ -25,6 +25,10 @@ var target_hp := 0.0
 var target_max_hp := 0.0
 var finish_timer := -1.0
 var finish_win := false
+var hero_texture: Texture2D
+var enemy_texture: Texture2D
+var hero_texture_flip: Texture2D
+var enemy_texture_flip: Texture2D
 
 var hero := Vector2.ZERO
 var facing := Vector2.RIGHT
@@ -89,6 +93,11 @@ func _ready() -> void:
   add_child(player)
   sound_players.append(player)
  _effect(hero, Color("61dfbc"), 34.0)
+ hero_texture = load("res://sprites/hero.png")
+ enemy_texture = load("res://sprites/enemy.png")
+ hero_texture_flip = _flipped(hero_texture)
+ enemy_texture_flip = _flipped(enemy_texture)
+ texture_filter = TEXTURE_FILTER_NEAREST
  queue_redraw()
 
 func _set_joystick_active(active: bool) -> void:
@@ -414,6 +423,22 @@ func _touch_up(id: int, pos: Vector2) -> void:
   action_finger = -1
   aim_dir = Vector2.ZERO
 
+func _flipped(texture: Texture2D) -> Texture2D:
+ if texture == null:
+  return null
+ var image := texture.get_image()
+ image.flip_x()
+ return ImageTexture.create_from_image(image)
+
+func _draw_actor(texture: Texture2D, flipped: Texture2D, pos: Vector2, size: Vector2, flip: bool, squash: float, fallback: Color) -> void:
+ draw_circle(pos + Vector2(0, size.y * 0.42), size.x * 0.30, Color(0, 0, 0, 0.3))
+ var draw_size := Vector2(size.x, size.y * squash)
+ var top_left := pos - Vector2(draw_size.x * 0.5, draw_size.y * 0.78)
+ if texture == null:
+  draw_rect(Rect2(top_left, draw_size), fallback)
+  return
+ draw_texture_rect(flipped if flip else texture, Rect2(top_left, draw_size), false)
+
 func _draw_world() -> void:
  var tile_w: float = World.TILE_WIDTH
  var tile_h: float = World.TILE_HEIGHT
@@ -447,17 +472,11 @@ func _draw() -> void:
   draw_rect(Rect2(target_pos + Vector2(-22, -50), Vector2(44.0 * clampf(target_hp / maxf(1.0, target_max_hp), 0.0, 1.0), 8.0)), Color("6fe08a"))
  for e in enemies:
   var wobble := sin(world_time * 6.0 + e.pos.x * 0.01) * 2.0
-  draw_circle(e.pos + Vector2(0, 8), 17.0, Color(0, 0, 0, 0.28))
-  draw_rect(Rect2(e.pos + Vector2(-14, -14 + wobble), Vector2(28, 27)), Color("ee795a"))
-  draw_rect(Rect2(e.pos + Vector2(-8, -6 + wobble), Vector2(4, 4)), Color("341f3c"))
-  draw_rect(Rect2(e.pos + Vector2(4, -6 + wobble), Vector2(4, 4)), Color("341f3c"))
- var step := sin(walk_phase) * 3.0
- draw_circle(hero + Vector2(0, 11), 17.0, Color(0, 0, 0, 0.3))
- draw_rect(Rect2(hero + Vector2(-10, 8 + step), Vector2(7, 9)), Color("293e52"))
- draw_rect(Rect2(hero + Vector2(3, 8 - step), Vector2(7, 9)), Color("293e52"))
- draw_rect(Rect2(hero + Vector2(-13, -13), Vector2(26, 24)), Color("67e2bc"))
- draw_rect(Rect2(hero + Vector2(-9, -21), Vector2(18, 12)), Color("fff0c5"))
- draw_rect(Rect2(hero + Vector2(3, -17), Vector2(3, 3)), Color("132a3b"))
+  var squash := 0.82 if e.knock_time > 0.0 else 1.0
+  _draw_actor(enemy_texture, enemy_texture_flip, e.pos + Vector2(0, wobble - 4.0), Vector2(54, 54), e.pos.x > hero.x, squash, Color("ee795a"))
+ var bob := sin(walk_phase) * 2.5 + sin(world_time * 2.0) * 1.0
+ var lunge := facing * 7.0 * clampf(attack_anim / 0.25, 0.0, 1.0)
+ _draw_actor(hero_texture, hero_texture_flip, hero + Vector2(0, bob - 4.0) + lunge, Vector2(62, 62), facing.x < -0.1, 1.0, Color("67e2bc"))
  if attack_anim > 0.0:
   draw_line(hero, hero + facing * 35.0 + Vector2(0, -8), Color("ffe08a"), 6.0)
  for effect in effects:

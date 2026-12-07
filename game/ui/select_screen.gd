@@ -66,8 +66,8 @@ func _draw() -> void:
  draw_string(font(), Vector2(560, 380), "MAP KHAC: CHUA MO — CHO THIET KE", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, MUTED)
  draw_string(font(), Vector2(120, 424), "CHE DO: %s" % GameRules.MODE_TITLES[RunConfig.mode_id], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, TEXT)
  draw_string(font(), Vector2(280, 460), GameRules.MODE_DESCRIPTIONS[RunConfig.mode_id], HORIZONTAL_ALIGNMENT_LEFT, -1, 17, MUTED)
- draw_string(font(), Vector2(120, 504), "MUC TIEU (MOC THU): %s" % _tier_label(), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, TEXT)
- draw_string(font(), Vector2(280, 540), "MOC TIEU LA DE XUAT THU, LUAT BAO VE CHUA CHOT", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, WARN)
+ draw_string(font(), Vector2(120, 504), "MUC TIEU: %s" % _tier_label(), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, TEXT)
+ draw_string(font(), Vector2(280, 540), "MOC TIEU DA DUYET 07/12/2026 — BAO VE: MUC TIEU 1000 HP", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, SUB)
  draw_buttons()
  draw_string(font(), Vector2(40, 705), "ENTER: BAT DAU | ESC: QUAY LAI", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, MUTED)
  if picker_open:

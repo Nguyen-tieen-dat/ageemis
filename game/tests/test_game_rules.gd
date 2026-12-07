@@ -1,16 +1,21 @@
 extends GutTest
 
-func test_mode_goals_are_test_milestones() -> void:
+func test_mode_goals_are_approved_milestones() -> void:
  assert_eq(GameRules.goal_value("survival", 0), 300.0)
  assert_eq(GameRules.goal_value("survival", 2), 900.0)
+ assert_eq(GameRules.goal_value("survival", 3), 1800.0)
  assert_eq(GameRules.goal_value("kill", 0), 300.0)
  assert_eq(GameRules.goal_value("kill", 2), 1000.0)
  assert_eq(GameRules.goal_value("protect", 1), 600.0)
+ assert_eq(GameRules.goal_value("protect", 3), 1800.0)
+ assert_eq(GameRules.PROTECT_TARGET_HP, 1000.0)
 
 func test_tier_clamping() -> void:
  assert_eq(GameRules.valid_tier("kill", 99), 2)
  assert_eq(GameRules.valid_tier("protect", -3), 0)
- assert_eq(GameRules.tiers_for("protect").size(), 2)
+ assert_eq(GameRules.valid_tier("protect", 99), 3)
+ assert_eq(GameRules.tiers_for("protect").size(), 4)
+ assert_eq(GameRules.tiers_for("kill").size(), 3)
 
 func test_survival_win_by_time() -> void:
  assert_eq(GameRules.evaluate("survival", 0, 299.9, 0, true, true), GameRules.MatchState.PLAYING)

@@ -1,9 +1,10 @@
 class_name GameRules
 extends RefCounted
 
-# Luat cho cac che do. MOI MOC TIEU DUOI DAY LA DE XUAT THU THEO GDD,
-# khong phai thong so chot. Luat che do bao ve van CHUA CHOT — ban thay
-# PROTECT_TARGET_HP va evaluate() la luat thuv cho den khi duoc duyet.
+# Luat cho cac che do. Moc tieu da duoc duyet 07/12/2026:
+# - Sinh ton/BAO VE: 5/10/15/30 phut; Diet quai: 300/600/1000 quai.
+# - Luat bao ve (ban thu da duyet): muc tieu 1000 HP, quai tan cong muc
+#   tieu va van danh nguoi choi khi cham; muc tieu het HP thi thua.
 enum MatchState { PLAYING, WIN, LOSE }
 
 const MODES := ["survival", "kill", "protect"]
@@ -17,10 +18,10 @@ const MODE_DESCRIPTIONS := {
  "kill": "HA DU SO QUAI DE THANG",
  "protect": "BAO VE MUC TIEU DEN MOC THOI GIAN",
 }
-const SURVIVAL_TIERS := [300.0, 600.0, 900.0]
+const SURVIVAL_TIERS := [300.0, 600.0, 900.0, 1800.0]
 const KILL_TIERS := [300.0, 600.0, 1000.0]
-const PROTECT_TIERS := [300.0, 600.0]
-const PROTECT_TARGET_HP := 300.0
+const PROTECT_TIERS := [300.0, 600.0, 900.0, 1800.0]
+const PROTECT_TARGET_HP := 1000.0
 
 static func tiers_for(mode: String) -> Array:
  if mode == "kill":

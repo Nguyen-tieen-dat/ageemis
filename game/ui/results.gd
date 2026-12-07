@@ -18,7 +18,7 @@ func _draw() -> void:
  var tier := int(result.get("mode_tier", 0))
  var goal := GameRules.goal_value(mode_id, tier)
  var goal_label := "%d QUAI" % int(goal) if GameRules.is_kill_goal(mode_id) else GameRules.clock_text(goal)
- draw_string(font(), Vector2(380, 250), "CHE DO: %s — MUC TIEU %s (MOC THU)" % [GameRules.MODE_TITLES[mode_id], goal_label], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, SUB)
+ draw_string(font(), Vector2(380, 250), "CHE DO: %s — MUC TIEU %s" % [GameRules.MODE_TITLES[mode_id], goal_label], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, SUB)
  draw_string(font(), Vector2(380, 310), "THOI GIAN: %s" % GameRules.clock_text(float(result.get("time_sec", 0.0))), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, TEXT)
  draw_string(font(), Vector2(380, 350), "QUAI DA HA: %d" % int(result.get("kills", 0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, TEXT)
  draw_string(font(), Vector2(380, 390), "CAP DAT DUOC: %d" % int(result.get("level", 0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 24, TEXT)
