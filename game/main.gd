@@ -25,10 +25,11 @@ var target_hp := 0.0
 var target_max_hp := 0.0
 var finish_timer := -1.0
 var finish_win := false
-var enemy_texture: Texture2D
-var enemy_texture_flip: Texture2D
+var enemy_rig_scene: PackedScene
 var world_root: Node2D
 var hero_rig: Node2D
+var dying_rigs: Array = []
+var levelup_celebrate := 0.0
 
 var hero := Vector2.ZERO
 var facing := Vector2.RIGHT
@@ -93,9 +94,8 @@ func _ready() -> void:
   add_child(player)
   sound_players.append(player)
  _effect(hero, Color("61dfbc"), 34.0)
- enemy_texture = load("res://sprites/enemy.png")
- enemy_texture_flip = _flipped(enemy_texture)
  texture_filter = TEXTURE_FILTER_NEAREST
+ enemy_rig_scene = load("res://rigs/enemy_rig.tscn")
  world_root = Node2D.new()
  add_child(world_root)
  hero_rig = load("res://rigs/hero_rig.tscn").instantiate()
@@ -129,7 +129,16 @@ func _effect(pos: Vector2, color: Color, radius: float) -> void:
  effects.append({"pos": pos, "color": color, "radius": radius, "time": 0.30, "total": 0.30})
 
 func _process(delta: float) -> void:
- hero_rig.visible = started and not level_pending and finish_timer < 0.0
+ hero_rig.visible = started and not level_pending
+ if levelup_celebrate > 0.0:
+  levelup_celebrate -= delta
+  if levelup_celebrate <= 0.0:
+   offered_cards = Upgrades.draw_three()
+   level_pending = true
+   _set_joystick_active(false)
+   hero_rig.visible = false
+  queue_redraw()
+  return
  if not started or level_pending or finish_timer >= 0.0:
   if finish_timer >= 0.0:
    finish_timer -= delta
@@ -196,6 +205,7 @@ func _process(delta: float) -> void:
      hp -= 8.0
      _effect(hero, Color("ff5775"), 30.0)
      _sound("hurt")
+     hero_rig.trigger_hurt()
      if RunConfig.vibration_enabled():
       Input.vibrate_handheld(50)
     elif target_close:
@@ -213,24 +223,34 @@ func _process(delta: float) -> void:
    continue
   if to_hero.length() < 90.0:
    orb.pos += to_hero.normalized() * 250.0 * delta
-  if hero.distance_to(orb.pos) < 20.0:
-   orbs.remove_at(i)
-   xp += 1
-   _sound("pickup")
-   _effect(hero, Color("73eaff"), 22.0)
-   if xp >= Rules.xp_needed(level):
-    xp -= Rules.xp_needed(level)
-    level += 1
-    offered_cards = Upgrades.draw_three()
-    level_pending = true
-    _set_joystick_active(false)
-    _sound("level")
-    _effect(hero, Color("ffe577"), 75.0)
-    break
+   if hero.distance_to(orb.pos) < 20.0:
+    orbs.remove_at(i)
+    xp += 1
+    _sound("pickup")
+    _effect(hero, Color("73eaff"), 22.0)
+    if xp >= Rules.xp_needed(level):
+     xp -= Rules.xp_needed(level)
+     level += 1
+     levelup_celebrate = 0.7
+     hero_rig.play_levelup()
+     _sound("level")
+     _effect(hero, Color("ffe577"), 75.0)
+     break
  for i in range(effects.size() - 1, -1, -1):
   effects[i].time -= delta
   if effects[i].time <= 0.0:
    effects.remove_at(i)
+ for i in range(dying_rigs.size() - 1, -1, -1):
+  dying_rigs[i].time -= delta
+  if dying_rigs[i].time <= 0.0:
+   dying_rigs[i].node.queue_free()
+   dying_rigs.remove_at(i)
+ for e in enemies:
+  var rig = e.get("rig")
+  if rig != null:
+   rig.position = e.pos + Vector2(0, -12)
+   rig.scale = Vector2(-0.28 if e.pos.x > hero.x else 0.28, 0.28)
+   rig.set_moving(true)
  var state := GameRules.evaluate(mode_id, mode_tier, match_time, kills, hp > 0.0, target_hp > 0.0)
  if state != GameRules.MatchState.PLAYING:
   _finish(state == GameRules.MatchState.WIN)
@@ -248,6 +268,13 @@ func _spawn_enemy() -> void:
   _: offset = Vector2(740.0, randf_range(-440.0, 440.0))
  var pos := hero + offset
  enemies.append({"pos": pos, "hp": 35.0, "speed": randf_range(43.0, 68.0), "touch_cd": 0.0, "knock_time": 0.0, "knock_velocity": Vector2.ZERO})
+ var rig = enemy_rig_scene.instantiate()
+ world_root.add_child(rig)
+ rig.position = pos + Vector2(0, -12)
+ rig.scale = Vector2(0.28, 0.28)
+ rig.play_spawn()
+ rig.set_moving(true)
+ enemies[enemies.size() - 1]["rig"] = rig
  _sound("enemy_spawn")
  _effect(pos, Color("ff9f75"), 25.0)
 
@@ -321,7 +348,15 @@ func _damage(index: int, amount: float, knockback: Vector2 = Vector2.ZERO) -> vo
   _sound("enemy_die")
   orbs.append({"pos": e.pos})
   _effect(e.pos, Color("ff765a"), 50.0)
+  var dying_rig = e.get("rig")
+  if dying_rig != null:
+   dying_rig.play_death()
+   dying_rigs.append({"node": dying_rig, "time": 0.55})
   enemies.remove_at(index)
+ else:
+  var hurt_rig = e.get("rig")
+  if hurt_rig != null:
+   hurt_rig.play_hurt()
 
 func _finish(win: bool) -> void:
  if finish_timer >= 0.0:
@@ -331,8 +366,10 @@ func _finish(win: bool) -> void:
  _set_joystick_active(false)
  RunConfig.record_result(win, kills, match_time, level)
  if win:
+  hero_rig.play_levelup()
   _sound("select")
  else:
+  hero_rig.play_death()
   _sound("death")
   _effect(hero, Color("ff944e"), 90.0)
 
@@ -431,22 +468,6 @@ func _touch_up(id: int, pos: Vector2) -> void:
   action_finger = -1
   aim_dir = Vector2.ZERO
 
-func _flipped(texture: Texture2D) -> Texture2D:
- if texture == null:
-  return null
- var image := texture.get_image()
- image.flip_x()
- return ImageTexture.create_from_image(image)
-
-func _draw_actor(texture: Texture2D, flipped: Texture2D, pos: Vector2, size: Vector2, flip: bool, squash: float, fallback: Color) -> void:
- draw_circle(pos + Vector2(0, size.y * 0.42), size.x * 0.30, Color(0, 0, 0, 0.3))
- var draw_size := Vector2(size.x, size.y * squash)
- var top_left := pos - Vector2(draw_size.x * 0.5, draw_size.y * 0.78)
- if texture == null:
-  draw_rect(Rect2(top_left, draw_size), fallback)
-  return
- draw_texture_rect(flipped if flip else texture, Rect2(top_left, draw_size), false)
-
 func _draw_world() -> void:
  var tile_w: float = World.TILE_WIDTH
  var tile_h: float = World.TILE_HEIGHT
@@ -478,10 +499,6 @@ func _draw() -> void:
   draw_rect(Rect2(target_pos + Vector2(-12, -20), Vector2(24, 14)), Color("8a7340"))
   draw_rect(Rect2(target_pos + Vector2(-22, -38), Vector2(44, 8)), Color("22303c"))
   draw_rect(Rect2(target_pos + Vector2(-22, -50), Vector2(44.0 * clampf(target_hp / maxf(1.0, target_max_hp), 0.0, 1.0), 8.0)), Color("6fe08a"))
- for e in enemies:
-  var wobble := sin(world_time * 6.0 + e.pos.x * 0.01) * 2.0
-  var squash := 0.82 if e.knock_time > 0.0 else 1.0
-  _draw_actor(enemy_texture, enemy_texture_flip, e.pos + Vector2(0, wobble - 4.0), Vector2(54, 54), e.pos.x > hero.x, squash, Color("ee795a"))
  draw_circle(hero + Vector2(0, 12), 15.0, Color(0, 0, 0, 0.3))
  if attack_anim > 0.0:
   draw_line(hero, hero + facing * 35.0 + Vector2(0, -8), Color("ffe08a"), 6.0)
@@ -530,10 +547,8 @@ func _draw() -> void:
    draw_string(font, CARD_RECTS[i].position + Vector2(18, 70), offered_cards[i].title, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
    draw_string(font, CARD_RECTS[i].position + Vector2(18, 120), offered_cards[i].detail, HORIZONTAL_ALIGNMENT_LEFT, 265, 13, Color("c8e1d8"))
  if finish_timer >= 0.0:
-  draw_rect(Rect2(0, 0, 1280, 720), Color(0.08, 0.02, 0.08, 0.8))
   var end_text := "THANG!" if finish_win else "THUA - HA %d QUAI" % kills
-  draw_string(font, Vector2(440, 320), end_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 35, Color.WHITE)
-  draw_string(font, Vector2(420, 380), "CHUYEN SANG MAN HINH KET QUA...", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color("ffd38b"))
+  draw_string(font, Vector2(440, 90), end_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color("fff0a0"))
  if not started:
   draw_rect(Rect2(0, 0, 1280, 720), Color(0.04, 0.07, 0.13, 0.88))
   draw_string(font, Vector2(370, 235), "AGEEMIS", HORIZONTAL_ALIGNMENT_LEFT, -1, 48, Color("a6f5d9"))

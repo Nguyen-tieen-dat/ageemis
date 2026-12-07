@@ -23,7 +23,7 @@ func test_animations_play_and_recover() -> void:
  var rig = load("res://rigs/hero_rig.tscn").instantiate()
  add_child_autoqfree(rig)
  var player: AnimationPlayer = rig.get_node("AnimationPlayer")
- for anim_name in ["idle", "walk", "attack"]:
+ for anim_name in ["idle", "walk", "attack", "hurt", "death", "levelup"]:
   assert_true(player.has_animation(anim_name), anim_name)
  rig.set_moving(true)
  assert_eq(player.current_animation, "walk")
@@ -31,6 +31,17 @@ func test_animations_play_and_recover() -> void:
  assert_eq(player.current_animation, "idle")
  rig.trigger_attack()
  assert_eq(player.current_animation, "attack")
+ player.advance(1.0)
+ assert_eq(player.current_animation, "idle")
+ rig.trigger_hurt()
+ assert_eq(player.current_animation, "hurt")
+ player.advance(1.0)
+ rig.play_death()
+ assert_eq(player.current_animation, "death")
+ player.advance(1.0)
+ assert_eq(player.current_animation, "idle")
+ rig.play_levelup()
+ assert_eq(player.current_animation, "levelup")
  player.advance(1.0)
  assert_eq(player.current_animation, "idle")
 

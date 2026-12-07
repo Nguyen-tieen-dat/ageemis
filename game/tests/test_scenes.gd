@@ -5,6 +5,8 @@ const SCENES := [
  "res://ui/select_screen.tscn",
  "res://ui/settings_screen.tscn",
  "res://ui/results.tscn",
+ "res://rigs/hero_rig.tscn",
+ "res://rigs/enemy_rig.tscn",
  "res://main.tscn",
 ]
 

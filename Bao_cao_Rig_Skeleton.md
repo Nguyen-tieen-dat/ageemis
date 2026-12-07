@@ -1,5 +1,7 @@
 # AgeEmis — bản cập nhật khung xương Skeleton2D và animation
 
+> **CẬP NHẬT 07/12/2026:** cách cắt sprite phẳng ở bản này đã được thay bằng phương án "bộ phận tháo rời" — xem `Bao_cao_Rig_va_animation.md`. Bản dưới đây giữ nguyên để tham khảo lịch sử.
+
 ## Có trong bản mã
 
 - **Rig Skeleton2D cutout cho hero** (`game/rigs/hero_rig.tscn` + `hero_rig.gd`): 7 xương `Hips → Torso → Head/ArmR/ArmL`, `Hips → LegL/LegR`. Sprite cắt thành 6 bộ phận (`game/sprites/parts/`: đầu, thân, tay trước cầm kiếm, tay sau, 2 chân) gắn trực tiếp vào `Bone2D` bằng `z_index` kiểm soát thứ tự vẽ — **Godot 4.7 không còn class `BoneAttachment2D`** nên dùng cách gắn trực tiếp này.
