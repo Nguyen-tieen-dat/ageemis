@@ -3,6 +3,7 @@ extends Node2D
 const Rules = preload("res://combat_rules.gd")
 const Upgrades = preload("res://upgrade_catalog.gd")
 const World = preload("res://world_generator.gd")
+const FramePlayer = preload("res://rigs/frame_player.gd")
 const ZOOM := 1.45
 const ATTACK_POS := Vector2(1150, 590)
 const SKILL_POS := Vector2(975, 625)
@@ -26,7 +27,6 @@ var target_hp := 0.0
 var target_max_hp := 0.0
 var finish_timer := -1.0
 var finish_win := false
-var enemy_rig_scene: PackedScene
 var world_root: Node2D
 var hero_rig: Node2D
 var hud: Node2D
@@ -97,11 +97,12 @@ func _ready() -> void:
   sound_players.append(player)
  _effect(hero, Color("61dfbc"), 34.0)
  texture_filter = TEXTURE_FILTER_NEAREST
- enemy_rig_scene = load("res://rigs/enemy_rig.tscn")
  world_root = Node2D.new()
  world_root.scale = Vector2(ZOOM, ZOOM)
  add_child(world_root)
- hero_rig = load("res://rigs/hero_rig.tscn").instantiate()
+ hero_rig = FramePlayer.new()
+ hero_rig.load_motion("res://sprites/frames/hero/hero")
+ hero_rig.base_scale = Vector2(0.85, 0.85)
  world_root.add_child(hero_rig)
  var hud_layer := CanvasLayer.new()
  hud_layer.layer = 10
@@ -190,8 +191,8 @@ func _process(delta: float) -> void:
   walk_phase += delta * 10.0
  hero += direction * speed * delta
  world_root.position = Vector2(640, 360) - hero * ZOOM
- hero_rig.position = hero + Vector2(0, -4)
- hero_rig.scale = Vector2(-0.31 if facing.x < -0.1 else 0.31, 0.31)
+ hero_rig.position = hero + Vector2(0, 10)
+ hero_rig.flip = facing.x < -0.1
  hero_rig.set_moving(direction.length() > 0.15)
  for i in range(enemies.size() - 1, -1, -1):
   if hero.distance_squared_to(enemies[i].pos) > 1800.0 * 1800.0:
@@ -259,8 +260,8 @@ func _process(delta: float) -> void:
  for e in enemies:
   var rig = e.get("rig")
   if rig != null:
-   rig.position = e.pos + Vector2(0, -12)
-   rig.scale = Vector2(-0.28 if e.pos.x > hero.x else 0.28, 0.28)
+   rig.position = e.pos + Vector2(0, 10)
+   rig.flip = e.pos.x > hero.x
    rig.set_moving(true)
  var state := GameRules.evaluate(mode_id, mode_tier, match_time, kills, hp > 0.0, target_hp > 0.0)
  if state != GameRules.MatchState.PLAYING:
@@ -279,10 +280,11 @@ func _spawn_enemy() -> void:
   _: offset = Vector2(470.0, randf_range(-290.0, 290.0))
  var pos := hero + offset
  enemies.append({"pos": pos, "hp": 35.0, "speed": randf_range(43.0, 68.0), "touch_cd": 0.0, "knock_time": 0.0, "knock_velocity": Vector2.ZERO})
- var rig = enemy_rig_scene.instantiate()
+ var rig = FramePlayer.new()
+ rig.load_motion("res://sprites/frames/enemy_imp/enemy_imp")
+ rig.base_scale = Vector2(0.85, 0.85)
  world_root.add_child(rig)
- rig.position = pos + Vector2(0, -12)
- rig.scale = Vector2(0.28, 0.28)
+ rig.position = pos + Vector2(0, 10)
  rig.play_spawn()
  rig.set_moving(true)
  enemies[enemies.size() - 1]["rig"] = rig

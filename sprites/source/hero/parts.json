@@ -1,0 +1,36 @@
+{
+ "mask": "parts_mask.txt",
+ "joints": {
+  "neck": [
+   33,
+   27
+  ],
+  "shoulder": [
+   42,
+   47
+  ],
+  "hand": [
+   29,
+   46
+  ],
+  "hip": [
+   34,
+   61
+  ],
+  "foot": [
+   35,
+   67
+  ]
+ },
+ "added": {},
+ "swaps": {},
+ "variants": {
+  "down": {
+   "file": "hero_down.txt",
+   "foot": [
+    34,
+    64
+   ]
+  }
+ }
+}

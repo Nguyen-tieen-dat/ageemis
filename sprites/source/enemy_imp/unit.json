@@ -1,0 +1,13 @@
+{
+  "id": "enemy_imp",
+  "kind": "beast",
+  "name": "HornedCritter",
+  "colors": ["#c94a2e", "#f2e0b0", "#ffb43a"],
+  "design": "A small round horned critter with warm red-orange scales and a cream belly, two curved cream horns, glowing amber eyes, an angry fanged face, short clawed arms and legs and a spiky tail. Chunky quadruped stance, menacing but cute.",
+  "actions": {
+    "idle": "beast_idle",
+    "attack": "beast_attack",
+    "hit": "beast_hit",
+    "down": "beast_down"
+  }
+}

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Tach bo phan tu sheet sprite (mo hinh "bo phan thao roi") cho Skeleton2D rig.
+"""Tach bo phan tu sheet sprite ("bo phan thao roi") cho Skeleton2D rig.
 
-- Nhap: sprites/source/hero_parts_sheet.png, enemy_parts_sheet.png (luoi 3x2)
-- Cat nen (flood-fill tu bien), tach theo o luoi, trim ve bbox tung manh
-- Pivot tung manh dat theo ty le bbox (sua trong PIVOTS)
-- Giam size x0.25 -> sprites/parts/ (hero), sprites/parts_enemy/ (quai)
-- Ve preview lap rap rest/walk/attack/... de kiem bang mat
+- Nhap: sprites/source/{hero,enemy}_parts_sheet.png (luoi 3x2, moi o co 1+ manh)
+- Cat nen theo mau nen that, tach o luoi, tach blob trong tung o (o co the
+  chua 2 manh, vi du 2 ung), trim ve bbox tung manh
+- Pivot tung manh dat theo ty le bbox (sua trong cau hinh SHEETS)
+- Giam size, luu vao sprites/parts/ (hero) va sprites/parts_enemy/ (quai)
+- Ve preview lap rap rest/walk/attack/hurt de kiem bang mat
 """
 import json
 import os
@@ -14,34 +15,35 @@ from PIL import Image, ImageDraw
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE = os.path.join(ROOT, "game", "sprites")
 PREVIEW = os.path.join(ROOT, "_preview")
-SCALE = 0.25
 
-# name -> (dong, cot) tren luoi 3x2; pivot -> ty le trong bbox sau trim
+# moi manh: {cell: (dong, cot), blob: "largest" hoac chi so (trai->phai), pivot: ty le bbox}
 SHEETS = {
     "hero": {
         "file": "hero_parts_sheet.png",
         "out": "parts",
+        "scale": 0.16,
         "grid": (2, 3),
         "parts": {
-            "head": (0, 0), "torso": (0, 1), "arm_back": (0, 2),
-            "arm_sword": (1, 0), "leg_l": (1, 1), "leg_r": (1, 2),
-        },
-        "pivots": {
-            "head": (0.5, 1.0), "torso": (0.5, 1.0), "arm_back": (0.5, 0.06),
-            "arm_sword": (0.28, 0.12), "leg_l": (0.5, 0.05), "leg_r": (0.5, 0.05),
+            "head": {"cell": (0, 0), "blob": "largest", "pivot": (0.5, 1.0)},
+            "torso": {"cell": (0, 1), "blob": "largest", "pivot": (0.5, 1.0)},
+            "arm_back": {"cell": (0, 2), "blob": "largest", "pivot": (0.88, 0.08)},
+            "arm_sword": {"cell": (1, 0), "blob": "largest", "pivot": (0.5, 0.95)},
+            "leg_l": {"cell": (1, 1), "blob": 0, "pivot": (0.5, 0.05)},
+            "leg_r": {"cell": (1, 1), "blob": 1, "pivot": (0.5, 0.05)},
         },
     },
     "enemy": {
         "file": "enemy_parts_sheet.png",
         "out": "parts_enemy",
+        "scale": 0.22,
         "grid": (2, 3),
         "parts": {
-            "body": (0, 0), "arm_l": (0, 1), "arm_r": (0, 2),
-            "leg_l": (1, 0), "leg_r": (1, 1), "tail": (1, 2),
-        },
-        "pivots": {
-            "body": (0.5, 0.95), "arm_l": (0.97, 0.45), "arm_r": (0.03, 0.45),
-            "leg_l": (0.5, 0.05), "leg_r": (0.5, 0.05), "tail": (0.08, 0.65),
+            "body": {"cell": (0, 0), "blob": "largest", "pivot": (0.5, 0.95)},
+            "arm_l": {"cell": (0, 2), "blob": "largest", "pivot": (0.92, 0.10)},
+            "arm_r": {"cell": (0, 1), "blob": "largest", "pivot": (0.08, 0.10)},
+            "leg_l": {"cell": (1, 0), "blob": "largest", "pivot": (0.6, 0.06)},
+            "leg_r": {"cell": (1, 1), "blob": "largest", "pivot": (0.4, 0.06)},
+            "tail": {"cell": (1, 2), "blob": "largest", "pivot": (0.08, 0.8)},
         },
     },
 }
@@ -77,8 +79,8 @@ def clean_alpha(img, bg):
     return img
 
 
-def drop_small_blobs(img, min_area):
-    """Xoa cum pixel rieng le: nho hon min_area HOAC nam xa khoi chinh."""
+def find_blobs(img):
+    """Tra ve danh sach blob (list toa do), sap xep theo tam ngang trai->phai."""
     w, h = img.size
     px = img.load()
     seen = [[False] * w for _ in range(h)]
@@ -98,22 +100,29 @@ def drop_small_blobs(img, min_area):
                             seen[ny][nx] = True
                             stack.append((nx, ny))
                 blobs.append(cells)
-    if len(blobs) <= 1:
-        return img
-    main_blob = max(blobs, key=len)
-    xs = [c[0] for c in main_blob]
-    ys = [c[1] for c in main_blob]
-    mbox = (min(xs) - 12, min(ys) - 12, max(xs) + 12, max(ys) + 12)
-    for cells in blobs:
-        if cells is main_blob:
+    blobs.sort(key=lambda c: sum(p[0] for p in c) / len(c))
+    return blobs
+
+
+def take_blob(cell, choice):
+    """Giu lai blob chon trong o, xoa cac blob khac; tra ve anh bbox cua blob."""
+    blobs = [b for b in find_blobs(cell) if len(b) >= 40]
+    if not blobs:
+        return cell
+    if choice == "largest":
+        keep = max(blobs, key=len)
+    else:
+        keep = blobs[int(choice)] if int(choice) < len(blobs) else blobs[-1]
+    keep_set = set(keep)
+    px = cell.load()
+    for blob in blobs:
+        if blob is keep:
             continue
-        bx = [c[0] for c in cells]
-        by = [c[1] for c in cells]
-        touches = not (max(bx) < mbox[0] or min(bx) > mbox[2] or max(by) < mbox[1] or min(by) > mbox[3])
-        if len(cells) < min_area or not touches:
-            for x, y in cells:
-                px[x, y] = (0, 0, 0, 0)
-    return img
+        for x, y in blob:
+            px[x, y] = (0, 0, 0, 0)
+    xs = [p[0] for p in keep]
+    ys = [p[1] for p in keep]
+    return cell.crop((min(xs), min(ys), max(xs) + 1, max(ys) + 1))
 
 
 def extract(sheet_name):
@@ -125,40 +134,36 @@ def extract(sheet_name):
     out_dir = os.path.join(BASE, cfg["out"])
     os.makedirs(out_dir, exist_ok=True)
     parts = {}
-    for name, (row, col) in cfg["parts"].items():
+    for name, spec in cfg["parts"].items():
+        row, col = spec["cell"]
         cell = full.crop((col * cw, row * ch, (col + 1) * cw, (row + 1) * ch))
-        bbox = cell.getbbox()
-        part = cell.crop(bbox)
-        part = part.resize((int(part.width * SCALE), int(part.height * SCALE)), Image.BOX)
+        part = take_blob(cell.copy(), spec["blob"])
+        s = cfg["scale"]
+        part = part.resize((max(1, int(part.width * s)), max(1, int(part.height * s))), Image.BOX)
         clean_alpha(part, bg)
-        drop_small_blobs(part, 40)
-        part = part.crop(part.getbbox())
         part.save(os.path.join(out_dir, f"{name}.png"), optimize=True)
-        pfx, pfy = cfg["pivots"][name]
+        pfx, pfy = spec["pivot"]
         pivot = (part.width * pfx, part.height * pfy)
         parts[name] = {"size": part.size, "pivot": pivot}
         print(f"{sheet_name}/{name}: {part.size} pivot=({pivot[0]:.1f},{pivot[1]:.1f})")
     return parts
 
 
-def composite(parts, order, angles, origin, zoom=2.0, scale=1.0):
-    canvas = Image.new("RGBA", (520, 520), (35, 40, 55, 255))
+def composite(parts, order, angles, origin, zoom=2.0, canvas=(520, 560)):
+    img = Image.new("RGBA", canvas, (35, 40, 55, 255))
     for name in order:
         d = parts[name]
-        img = Image.open(os.path.join(d["path"]))
-        ps = d.get("pscale", 1.0)
-        big = img.resize((int(img.width * zoom * scale * ps), int(img.height * zoom * scale * ps)), Image.NEAREST)
-        piv = (d["pivot"][0] * zoom * scale * ps, d["pivot"][1] * zoom * scale * ps)
-        pos = d["pos"]
-        ox = origin[0] + pos[0] * zoom * scale - piv[0]
-        oy = origin[1] + pos[1] * zoom * scale - piv[1]
-        layer = Image.new("RGBA", canvas.size, (0, 0, 0, 0))
+        big = d["img"].resize((int(d["img"].width * zoom), int(d["img"].height * zoom)), Image.NEAREST)
+        piv = (d["pivot"][0] * zoom, d["pivot"][1] * zoom)
+        ox = origin[0] + d["pos"][0] * zoom - piv[0]
+        oy = origin[1] + d["pos"][1] * zoom - piv[1]
+        layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
         layer.alpha_composite(big, (int(ox), int(oy)))
         angle = angles.get(name, 0.0)
         if abs(angle) > 0.01:
             layer = layer.rotate(-angle, center=(ox + piv[0], oy + piv[1]), resample=Image.BILINEAR)
-        canvas.alpha_composite(layer)
-    return canvas
+        img.alpha_composite(layer)
+    return img
 
 
 def main():
@@ -166,24 +171,28 @@ def main():
     hero = extract("hero")
     enemy = extract("enemy")
 
-    # lap rap thu nghiem: pos = vi tri pivot so voi hips/goc rig (don vi part px)
+    for name in hero:
+        hero[name]["img"] = Image.open(os.path.join(BASE, "parts", f"{name}.png"))
+    for name in enemy:
+        enemy[name]["img"] = Image.open(os.path.join(BASE, "parts_enemy", f"{name}.png"))
+
     tw, th = hero["torso"]["size"]
     hero_layout = {
-        "leg_l": {"pos": (-tw * 0.20, -6), "pivot": hero["leg_l"]["pivot"], "path": f"{BASE}/parts/leg_l.png"},
-        "leg_r": {"pos": (tw * 0.20, -6), "pivot": hero["leg_r"]["pivot"], "path": f"{BASE}/parts/leg_r.png"},
-        "arm_back": {"pos": (-tw * 0.33, -th * 0.78), "pivot": hero["arm_back"]["pivot"], "path": f"{BASE}/parts/arm_back.png"},
-        "torso": {"pos": (0, 0), "pivot": hero["torso"]["pivot"], "path": f"{BASE}/parts/torso.png"},
-        "head": {"pos": (0, -th * 0.82), "pivot": hero["head"]["pivot"], "path": f"{BASE}/parts/head.png"},
-        "arm_sword": {"pos": (tw * 0.34, -th * 0.80), "pivot": hero["arm_sword"]["pivot"], "path": f"{BASE}/parts/arm_sword.png"},
+        "leg_l": {"pos": (-tw * 0.22, -6), "img": hero["leg_l"]["img"], "pivot": hero["leg_l"]["pivot"]},
+        "leg_r": {"pos": (tw * 0.22, -6), "img": hero["leg_r"]["img"], "pivot": hero["leg_r"]["pivot"]},
+        "arm_back": {"pos": (-tw * 0.36, -th * 0.80), "img": hero["arm_back"]["img"], "pivot": hero["arm_back"]["pivot"]},
+        "torso": {"pos": (0, 0), "img": hero["torso"]["img"], "pivot": hero["torso"]["pivot"]},
+        "head": {"pos": (0, -th * 0.85), "img": hero["head"]["img"], "pivot": hero["head"]["pivot"]},
+        "arm_sword": {"pos": (tw * 0.36, -th * 0.78), "img": hero["arm_sword"]["img"], "pivot": hero["arm_sword"]["pivot"]},
     }
     hero_order = ["leg_l", "leg_r", "arm_back", "torso", "head", "arm_sword"]
     frames = {
-        "rest": composite(hero_layout, hero_order, {}, (260, 330)),
-        "walk": composite(hero_layout, hero_order, {"leg_l": 18, "leg_r": -18, "arm_back": -12, "arm_sword": 12, "torso": 3}, (260, 327)),
-        "attack": composite(hero_layout, hero_order, {"arm_sword": 50, "torso": 6, "head": -4}, (260, 330)),
-        "hurt": composite(hero_layout, hero_order, {"torso": -12, "head": -10, "arm_back": 18, "arm_sword": -22}, (260, 332)),
+        "rest": composite(hero_layout, hero_order, {}, (260, 380)),
+        "walk": composite(hero_layout, hero_order, {"leg_l": 22, "leg_r": -22, "arm_back": -16, "arm_sword": 16, "torso": 4}, (260, 377)),
+        "attack": composite(hero_layout, hero_order, {"arm_sword": 55, "torso": 10, "head": -6, "arm_back": -14}, (260, 380)),
+        "hurt": composite(hero_layout, hero_order, {"torso": -12, "head": -10, "arm_back": 18, "arm_sword": -24}, (260, 382)),
     }
-    sheet = Image.new("RGBA", (520 * 4, 520), (25, 28, 40, 255))
+    sheet = Image.new("RGBA", (520 * 4, 560), (25, 28, 40, 255))
     for i, name in enumerate(["rest", "walk", "attack", "hurt"]):
         sheet.paste(frames[name], (i * 520, 0))
     sheet.save(os.path.join(PREVIEW, "hero_poses.png"))
@@ -191,26 +200,22 @@ def main():
     bw, bh = enemy["body"]["size"]
     lh = enemy["leg_l"]["size"][1]
     enemy_layout = {
-        "leg_l": {"pos": (-bw * 0.20, -(lh - 4)), "pivot": enemy["leg_l"]["pivot"], "path": f"{BASE}/parts_enemy/leg_l.png"},
-        "leg_r": {"pos": (bw * 0.20, -(lh - 4)), "pivot": enemy["leg_r"]["pivot"], "path": f"{BASE}/parts_enemy/leg_r.png"},
-        "tail": {"pos": (bw * 0.30, -(lh * 0.55 + bh * 0.26)), "pivot": enemy["tail"]["pivot"], "path": f"{BASE}/parts_enemy/tail.png", "pscale": 0.9},
-        "arm_l": {"pos": (-bw * 0.44, -(lh * 0.55 + bh * 0.30)), "pivot": enemy["arm_l"]["pivot"], "path": f"{BASE}/parts_enemy/arm_l.png", "pscale": 0.85},
-        "arm_r": {"pos": (bw * 0.44, -(lh * 0.55 + bh * 0.30)), "pivot": enemy["arm_r"]["pivot"], "path": f"{BASE}/parts_enemy/arm_r.png", "pscale": 0.85},
-        "body": {"pos": (0, -lh * 0.55), "pivot": enemy["body"]["pivot"], "path": f"{BASE}/parts_enemy/body.png"},
+        "leg_l": {"pos": (-bw * 0.22, -(lh * 0.9)), "img": enemy["leg_l"]["img"], "pivot": enemy["leg_l"]["pivot"]},
+        "leg_r": {"pos": (bw * 0.22, -(lh * 0.9)), "img": enemy["leg_r"]["img"], "pivot": enemy["leg_r"]["pivot"]},
+        "tail": {"pos": (bw * 0.32, -(lh * 0.9 + bh * 0.30)), "img": enemy["tail"]["img"], "pivot": enemy["tail"]["pivot"]},
+        "arm_l": {"pos": (-bw * 0.50, -(lh * 0.9 + bh * 0.42)), "img": enemy["arm_l"]["img"], "pivot": enemy["arm_l"]["pivot"]},
+        "arm_r": {"pos": (bw * 0.50, -(lh * 0.9 + bh * 0.42)), "img": enemy["arm_r"]["img"], "pivot": enemy["arm_r"]["pivot"]},
+        "body": {"pos": (0, -(lh * 0.9)), "img": enemy["body"]["img"], "pivot": enemy["body"]["pivot"]},
     }
     enemy_order = ["leg_l", "leg_r", "tail", "arm_l", "arm_r", "body"]
     eframes = {
-        "rest": composite(enemy_layout, enemy_order, {}, (260, 340), scale=0.85),
-        "walk": composite(enemy_layout, enemy_order, {"leg_l": 20, "leg_r": -20, "arm_l": -14, "arm_r": 14}, (260, 337), scale=0.85),
+        "rest": composite(enemy_layout, enemy_order, {}, (260, 400), zoom=1.8),
+        "walk": composite(enemy_layout, enemy_order, {"leg_l": 22, "leg_r": -22, "arm_l": -18, "arm_r": 18, "tail": -10, "body": 2}, (260, 397), zoom=1.8),
     }
-    esheet = Image.new("RGBA", (520 * 2, 520), (25, 28, 40, 255))
+    esheet = Image.new("RGBA", (520 * 2, 560), (25, 28, 40, 255))
     for i, name in enumerate(["rest", "walk"]):
         esheet.paste(eframes[name], (i * 520, 0))
     esheet.save(os.path.join(PREVIEW, "enemy_poses.png"))
-
-    meta = {"hero": hero, "enemy": enemy, "hero_layout": {k: {"pos": v["pos"]} for k, v in hero_layout.items()}}
-    with open(os.path.join(PREVIEW, "parts_meta.json"), "w") as f:
-        json.dump(meta, f, indent=1)
     print("preview saved:", PREVIEW)
 
 

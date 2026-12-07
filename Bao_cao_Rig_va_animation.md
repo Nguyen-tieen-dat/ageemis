@@ -1,5 +1,8 @@
 # AgeEmis — rig Skeleton2D theo "bộ phận tháo rời" + animation đầy đủ
 
+> **CẬP NHẬT 07/12/2026:** model và animation trong trận đã chuyển sang pipeline dotomata (frame animation nguyên pixel) — xem `Bao_cao_Dotomata_model.md`. Rig cutout dưới đây giữ làm thư viện tham khảo.
+
+
 ## Thay đổi cách làm (bạn yêu cầu 07/12/2026)
 
 - **Bỏ hoàn toàn cách cắt từ sprite phẳng** (nguồn gốc gây khe hở ở khớp). Nhân vật được **thiết kế lại dạng bộ phận tháo rời**: sheet sinh bằng AI gồm 6 mảnh rời nhau hoàn toàn trên nền phẳng (`game/sprites/source/hero_parts_sheet.png`, `enemy_parts_sheet.png` — bạn đã chọn mỗi loại 1/2 phương án).

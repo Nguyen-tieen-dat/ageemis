@@ -1,0 +1,118 @@
+{
+  "unit": "enemy_imp",
+  "kind": "beast",
+  "sheet": "enemy_imp_sheet.png",
+  "mask": "enemy_imp_mask.png",
+  "sheet_size": {
+    "width": 768,
+    "height": 384
+  },
+  "cell": {
+    "width": 128,
+    "height": 96
+  },
+  "foot": {
+    "x": 60,
+    "y": 92
+  },
+  "display_scale": 3,
+  "actions": [
+    {
+      "name": "idle",
+      "template": "beast_idle",
+      "frame_ms": 200,
+      "strike_frame": -1,
+      "frames": [
+        {
+          "name": "enemy_imp_idle_0",
+          "x": 0,
+          "y": 0
+        },
+        {
+          "name": "enemy_imp_idle_1",
+          "x": 128,
+          "y": 0
+        },
+        {
+          "name": "enemy_imp_idle_2",
+          "x": 256,
+          "y": 0
+        },
+        {
+          "name": "enemy_imp_idle_3",
+          "x": 384,
+          "y": 0
+        }
+      ]
+    },
+    {
+      "name": "attack",
+      "template": "beast_attack",
+      "frame_ms": 70,
+      "strike_frame": 2,
+      "frames": [
+        {
+          "name": "enemy_imp_attack_0",
+          "x": 0,
+          "y": 96
+        },
+        {
+          "name": "enemy_imp_attack_1",
+          "x": 128,
+          "y": 96
+        },
+        {
+          "name": "enemy_imp_attack_2",
+          "x": 256,
+          "y": 96
+        },
+        {
+          "name": "enemy_imp_attack_3",
+          "x": 384,
+          "y": 96
+        },
+        {
+          "name": "enemy_imp_attack_4",
+          "x": 512,
+          "y": 96
+        },
+        {
+          "name": "enemy_imp_attack_5",
+          "x": 640,
+          "y": 96
+        }
+      ]
+    },
+    {
+      "name": "hit",
+      "template": "beast_hit",
+      "frame_ms": 70,
+      "strike_frame": -1,
+      "frames": [
+        {
+          "name": "enemy_imp_hit_0",
+          "x": 0,
+          "y": 192
+        },
+        {
+          "name": "enemy_imp_hit_1",
+          "x": 128,
+          "y": 192
+        }
+      ]
+    },
+    {
+      "name": "down",
+      "template": "beast_down",
+      "frame_ms": 70,
+      "strike_frame": -1,
+      "frames": [
+        {
+          "name": "enemy_imp_down_0",
+          "x": 0,
+          "y": 288
+        }
+      ]
+    }
+  ]
+}

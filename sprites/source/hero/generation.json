@@ -1,0 +1,23 @@
+{
+ "unit": "hero",
+ "generations": [
+  {
+   "candidate": "candidate_1.png",
+   "date": "2026-12-07",
+   "codex_version": null,
+   "model": "arena-image-generation",
+   "effort": null,
+   "batch": "1-1",
+   "variant": null,
+   "prompt": "Pixel art sprite base pose of a compact chibi swordsman... (Arena image generation, option 2 of 2 selected by user)",
+   "reference": null,
+   "image_generation_calls": 1,
+   "output_sha256": "70901966e6496e589d4ef43bb1988c65c6e55ea469bf23f85c558ad11beaca6f",
+   "note": "Generated with Arena image generation (not Codex); user adopted option 2 of 2.",
+   "error": null,
+   "measured_height": null,
+   "height_target": null,
+   "height_check": null
+  }
+ ]
+}

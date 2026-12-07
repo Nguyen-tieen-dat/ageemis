@@ -1,0 +1,65 @@
+{
+  "unit": "hero",
+  "palette_swap_of": null,
+  "colors": 24,
+  "height": 68,
+  "hand_fixes": {
+    "opaque_cells": 1111,
+    "changed_cells": 59,
+    "percent": 5.31,
+    "by_category": {
+      "outline": {
+        "cells": 57,
+        "percent": 5.13
+      },
+      "noise": {
+        "cells": 2,
+        "percent": 0.18
+      }
+    }
+  },
+  "new_cells": {
+    "occluded": {},
+    "swaps": {},
+    "variants": {
+      "down": 1113
+    },
+    "total": 1113
+  },
+  "generation": {
+    "image_generation_calls": 1,
+    "candidates": 1
+  },
+  "checks": [
+    {
+      "name": "no_semi_transparent",
+      "passed": true,
+      "detail": "0 semi-transparent pixels"
+    },
+    {
+      "name": "palette_cap",
+      "passed": true,
+      "detail": "24 colors (cap 24)"
+    },
+    {
+      "name": "transparent_background",
+      "passed": true,
+      "detail": "ok"
+    },
+    {
+      "name": "equal_cell_size",
+      "passed": true,
+      "detail": "frame sizes [(128, 96)], expected (128, 96)"
+    },
+    {
+      "name": "height",
+      "passed": true,
+      "detail": "idle frame 0 height 68, reference 68 (unit hero's own height) +-2"
+    },
+    {
+      "name": "feet_on_baseline",
+      "passed": true,
+      "detail": "ok"
+    }
+  ]
+}

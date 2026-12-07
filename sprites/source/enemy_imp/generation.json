@@ -1,0 +1,23 @@
+{
+ "unit": "enemy_imp",
+ "generations": [
+  {
+   "candidate": "candidate_1.png",
+   "date": "2026-12-07",
+   "codex_version": null,
+   "model": "arena-image-generation",
+   "effort": null,
+   "batch": "1-1",
+   "variant": null,
+   "prompt": "Pixel art sprite base pose of a small round horned critter... (Arena image generation, option 2 of 2 selected by user)",
+   "reference": null,
+   "image_generation_calls": 1,
+   "output_sha256": "a8f0492a7364b7029bca3f57b094e96f1eba02f9ae5c20591b57abc64bf9a7fb",
+   "note": "Generated with Arena image generation (not Codex); user adopted option 2 of 2.",
+   "error": null,
+   "measured_height": null,
+   "height_target": null,
+   "height_check": null
+  }
+ ]
+}

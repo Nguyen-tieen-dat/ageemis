@@ -1,0 +1,60 @@
+{
+  "id": "hero",
+  "kind": "humanoid",
+  "name": "Hero",
+  "colors": [
+    "#2e9aa8",
+    "#8b5a2b",
+    "#e8d9b8",
+    "#d9dce6"
+  ],
+  "equipment": [
+    "weapon"
+  ],
+  "design": "A compact chibi swordsman with tousled chestnut brown hair and big blue eyes, wearing a teal tunic with a brown leather belt and gold buckle, dark trousers and brown boots with gold trim. He carries a silver longsword with a gold crossguard, his signature item. Cheerful heroic build, slightly wide stance.",
+  "actions": {
+    "idle": "humanoid_idle",
+    "attack": "sword_slash",
+    "hit": "humanoid_hit",
+    "down": "humanoid_down"
+  },
+  "overrides": {
+    "attack": {
+      "frames": {
+        "1": {
+          "offsets": {
+            "front_arm": [
+              0,
+              -6
+            ]
+          }
+        },
+        "2": {
+          "offsets": {
+            "front_arm": [
+              1,
+              -9
+            ]
+          }
+        },
+        "3": {
+          "offsets": {
+            "front_arm": [
+              3,
+              1
+            ]
+          }
+        },
+        "4": {
+          "offsets": {
+            "front_arm": [
+              2,
+              1
+            ]
+          }
+        }
+      }
+    }
+  },
+  "height": 68
+}
