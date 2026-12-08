@@ -28,6 +28,19 @@ func test_one_shots_return_to_idle() -> void:
  assert_eq(player._action, "idle")
  assert_true("down" in finished_actions)
 
+func test_moving_switches_to_walk_loop() -> void:
+ var player = load("res://rigs/frame_player.gd").new()
+ add_child_autoqfree(player)
+ player.load_motion("res://sprites/frames/hero/hero")
+ player.set_moving(true)
+ assert_eq(player._action, "walk")
+ player.trigger_attack()
+ assert_eq(player._action, "attack")
+ player._process(1.0)
+ assert_eq(player._action, "walk")
+ player.set_moving(false)
+ assert_eq(player._action, "idle")
+
 func test_flip_and_frame_advance() -> void:
  var player = load("res://rigs/frame_player.gd").new()
  add_child_autoqfree(player)

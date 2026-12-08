@@ -87,6 +87,8 @@ func play_levelup() -> void:
 
 func set_moving(moving: bool) -> void:
  bob_enabled = moving
+ if frames.has("walk"):
+  play_loop("walk" if moving else "idle")
 
 func _apply() -> void:
  var list: Array = frames.get(_action, [])
@@ -98,12 +100,7 @@ func _process(delta: float) -> void:
  _flash = maxf(0.0, _flash - delta)
  var pop_now := _pop
  _pop = maxf(0.0, _pop - delta)
- if bob_enabled:
-  _bob_time += delta
- else:
-  _bob_time = 0.0
- var bob := -1.0 if int(_bob_time * 7.0) % 2 == 1 else 0.0
- _sprite.offset.y = -float(motion.foot.y) + bob
+ _sprite.offset.y = -float(motion.foot.y)
  var s := 1.0 + pop_now * 0.6
  scale = base_scale * s
  if _flash > 0.0:
@@ -122,7 +119,7 @@ func _process(delta: float) -> void:
    if _oneshot != "":
     var done := _oneshot
     _oneshot = ""
-    _action = "idle" if frames.has("idle") else _action
+    _action = "walk" if bob_enabled and frames.has("walk") else "idle"
     _index = 0
     finished.emit(done)
    else:
